@@ -50,6 +50,13 @@ var games: Array[Dictionary] = [
 		"scene": "res://games/tesouro_vovo/tesouro_vovo.tscn",
 		"color": Color(0.45, 0.85, 0.4),
 	},
+	{
+		"id": "robo",
+		"title": "Robô Faxineiro",
+		"desc": "Aspire o tapete antes das visitas e desvie do cachorro Biscoito!",
+		"scene": "res://games/robo_faxineiro/robo_faxineiro.tscn",
+		"color": Color(0.3, 0.9, 0.8),
+	},
 ]
 
 var touch_mode: bool = false

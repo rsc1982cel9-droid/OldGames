@@ -1,0 +1,431 @@
+extends Minigame
+## Robô Faxineiro — as visitas estão chegando e o robô Bolota precisa aspirar o tapete redondo,
+## desviando do cachorro Biscoito, que corre no sentido contrário querendo brincar.
+##
+## O tapete tem quatro voltas. Só dá para trocar de volta nas quatro passagens (cima, baixo,
+## esquerda e direita): aperte a seta para o lado em que quer ir antes de chegar nela.
+## Fase 2: Biscoito fica esperto e troca de volta. Fase 3: o gato Mingau cochila no caminho.
+
+enum State { READY, PLAY, DEAD, WON }
+
+const CENTER := Vector2(640, 388)
+const LANES := 4
+## Raios da volta mais interna e distância entre voltas (0 = dentro, 3 = fora).
+const RADIUS0 := Vector2(170, 106)
+const RADIUS_STEP := Vector2(92, 58)
+const GAP_HALF := 0.17
+const ACTIONS: Array[String] = ["left", "right", "up", "down"]
+## Direção de cada ação, para saber se aponta para fora ou para dentro na passagem.
+const DIRS: Array[Vector2] = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
+const WANT_TIME := 0.7
+const LANE_SPEED := 4.5
+const ROBOT_SPEED := 175.0
+const TURBO_SPEED := 285.0
+const HIT_DIST := 34.0
+const DUST_SPACING := 48.0
+
+
+## Quem anda pelo tapete. `lane` é a volta atual (fracionária durante a troca).
+class Runner:
+	var angle: float = 0.0
+	var lane: float = 3.0
+	var goal: int = 3
+	var spin: float = -1.0
+
+
+var state: State = State.READY
+var state_t: float = 2.6
+var level: int = 1
+var lives: int = 3
+## Sujeirinhas: {"lane": int, "angle": float}
+var dust: Array[Dictionary] = []
+var robot: Runner = Runner.new()
+var dog: Runner = Runner.new()
+var want: int = -1
+var want_t: float = 0.0
+var turbo: bool = false
+var visit_t: float = 60.0
+var bark_t: float = 2.0
+var crumb_alt: bool = false
+var cat_on: bool = false
+var cat_lane: int = 0
+var cat_angle: float = 0.0
+var cat_t: float = 4.0
+
+
+func configure() -> void:
+	game_id = "robo"
+	accent = Color(0.3, 0.9, 0.8)
+	touch_actions = ["left", "right", "up", "down", "action"]
+	touch_labels = {"action": "TURBO"}
+
+
+func setup() -> void:
+	new_level()
+
+
+func new_level() -> void:
+	dust.clear()
+	for lane in LANES:
+		var count := int(_perimeter(lane) / DUST_SPACING)
+		for i in count:
+			dust.append({"lane": lane, "angle": TAU * (i + 0.5) / count})
+	visit_t = 60.0
+	start_life()
+	popup("Fase %d" % level, Vector2(640, 330), Color(1, 0.95, 0.7))
+
+
+func start_life() -> void:
+	state = State.READY
+	state_t = 2.6 if level == 1 and lives == 3 else 1.6
+	# o robô começa embaixo e o cachorro em cima, correndo um na direção do outro
+	robot.angle = PI * 0.5 + 0.4
+	robot.lane = LANES - 1
+	robot.goal = LANES - 1
+	robot.spin = -1.0
+	dog.angle = PI * 1.5 + 0.4
+	dog.lane = LANES - 1
+	dog.goal = LANES - 1
+	dog.spin = 1.0
+	want = -1
+	want_t = 0.0
+	turbo = false
+	bark_t = 1.5
+	cat_on = false
+	cat_t = 5.0
+
+
+# -------------------------------------------------------------------- tapete
+
+func _radius(lane: float) -> Vector2:
+	return RADIUS0 + RADIUS_STEP * lane
+
+
+func _at(lane: float, angle: float) -> Vector2:
+	return CENTER + Vector2(cos(angle), sin(angle)) * _radius(lane)
+
+
+func _perimeter(lane: float) -> float:
+	var r := _radius(lane)
+	return PI * (3.0 * (r.x + r.y) - sqrt((3.0 * r.x + r.y) * (r.x + 3.0 * r.y)))
+
+
+## Avança `dist` pixels ao longo da volta. Devolve a passagem cruzada (0 a 3) ou -1.
+func _advance(r: Runner, dist: float) -> int:
+	var radius := _radius(r.lane)
+	var slope := Vector2(sin(r.angle) * radius.x, cos(r.angle) * radius.y).length()
+	var before := r.angle
+	var after := before + r.spin * dist / slope
+	r.angle = fposmod(after, TAU)
+	r.lane = move_toward(r.lane, float(r.goal), LANE_SPEED * dist / ROBOT_SPEED)
+	var qa := floori(before / (PI * 0.5))
+	var qb := floori(after / (PI * 0.5))
+	if qa == qb:
+		return -1
+	return posmod(maxi(qa, qb), 4)
+
+
+## Distância angular que `a` ainda precisa andar para chegar onde `b` está.
+func _ahead(a: Runner, angle: float) -> float:
+	return fposmod((angle - a.angle) * a.spin, TAU)
+
+
+# --------------------------------------------------------------------- lógica
+
+func tick(delta: float) -> void:
+	match state:
+		State.READY:
+			state_t -= delta
+			_read_input(delta)
+			if state_t <= 0.0:
+				state = State.PLAY
+		State.PLAY:
+			_play(delta)
+		State.DEAD:
+			state_t -= delta
+			if state_t <= 0.0:
+				if lives <= 0:
+					end_game("A CASA VIROU BAGUNÇA!", "Fase %d  •  faltaram %d sujeirinhas" % [level, dust.size()])
+				else:
+					start_life()
+		State.WON:
+			state_t -= delta
+			if state_t <= 0.0:
+				level += 1
+				new_level()
+	info_text = "Fase %d     Visitas em %ds" % [level, ceili(visit_t)]
+
+
+func _read_input(delta: float) -> void:
+	want_t = maxf(0.0, want_t - delta)
+	for i in 4:
+		if Input.is_action_just_pressed(ACTIONS[i]) or Input.is_action_pressed(ACTIONS[i]):
+			want = i
+			want_t = WANT_TIME
+			if Input.is_action_just_pressed(ACTIONS[i]):
+				return
+
+
+func _play(delta: float) -> void:
+	_read_input(delta)
+	visit_t = maxf(0.0, visit_t - delta)
+	turbo = Input.is_action_pressed("action")
+	var gate := _advance(robot, (TURBO_SPEED if turbo else ROBOT_SPEED) * delta)
+	if gate >= 0:
+		_robot_gate(gate)
+	gate = _advance(dog, minf(225.0, 138.0 + 14.0 * level) * delta)
+	if gate >= 0:
+		_dog_gate()
+	_collect()
+	if state != State.PLAY:
+		return
+	_update_cat(delta)
+	_check_hits()
+	bark_t -= delta
+	if bark_t <= 0.0:
+		bark_t = randf_range(2.5, 4.5)
+		Game.sfx("bark")
+
+
+func _robot_gate(gate: int) -> void:
+	if want_t <= 0.0:
+		return
+	var outward := Vector2.from_angle(gate * PI * 0.5)
+	var side := int(roundf(DIRS[want].dot(outward)))
+	var next := clampi(robot.goal + side, 0, LANES - 1)
+	if side == 0 or next == robot.goal:
+		return
+	robot.goal = next
+	want_t = 0.0
+	Game.sfx("step")
+
+
+## Biscoito só troca de volta quando o robô ainda está longe, para sempre dar tempo de reagir.
+func _dog_gate() -> void:
+	if level < 2 or _ahead(dog, robot.angle) < PI * 0.6:
+		return
+	var side := signi(robot.goal - dog.goal)
+	if side != 0 and randf() < minf(0.85, 0.3 + 0.15 * level):
+		dog.goal += side
+
+
+func _collect() -> void:
+	var rp := _at(robot.lane, robot.angle)
+	for i in range(dust.size() - 1, -1, -1):
+		var d: Dictionary = dust[i]
+		if rp.distance_to(_at(float(d["lane"]), float(d["angle"]))) < 22.0:
+			dust.remove_at(i)
+			add_score(10)
+			crumb_alt = not crumb_alt
+			Game.sfx("crumb_a" if crumb_alt else "crumb_b")
+	if dust.is_empty():
+		state = State.WON
+		state_t = 2.6
+		var bonus := 200 + 100 * level + 10 * ceili(visit_t)
+		add_score(bonus)
+		popup("Tapete brilhando! +%d" % bonus, Vector2(640, 388), Color(1, 0.9, 0.4))
+		Game.sfx("success")
+
+
+func _update_cat(delta: float) -> void:
+	if level < 3:
+		return
+	cat_t -= delta
+	if cat_t > 0.0:
+		return
+	if cat_on:
+		cat_on = false
+		cat_t = 3.0
+		return
+	# escolhe um canto entre duas passagens, longe do robô
+	var angle := PI * 0.25 + PI * 0.5 * (randi() % 4)
+	var lane := randi() % LANES
+	if _at(lane, angle).distance_to(_at(robot.lane, robot.angle)) < 260.0:
+		cat_t = 0.3
+		return
+	cat_on = true
+	cat_lane = lane
+	cat_angle = angle
+	cat_t = 8.0
+	Game.sfx("meow")
+
+
+## O gato pisca por um instante antes de deitar de vez; só então atrapalha.
+func _cat_solid() -> bool:
+	return cat_on and cat_t < 6.8
+
+
+func _check_hits() -> void:
+	var rp := _at(robot.lane, robot.angle)
+	if rp.distance_to(_at(dog.lane, dog.angle)) < HIT_DIST:
+		Game.sfx("bark")
+		_lose("Biscoito virou o robô!")
+	elif _cat_solid() and rp.distance_to(_at(cat_lane, cat_angle)) < HIT_DIST:
+		Game.sfx("meow")
+		_lose("Você acordou o Mingau!")
+
+
+func _lose(msg: String) -> void:
+	state = State.DEAD
+	state_t = 1.6
+	lives -= 1
+	popup(msg, Vector2(640, 388), Color(1, 0.6, 0.55))
+	burst(_at(robot.lane, robot.angle), Color(0.75, 0.68, 0.6), 30, 240.0, 120.0)
+	Game.sfx("hit")
+
+
+# ------------------------------------------------------------------- desenho
+
+func _draw() -> void:
+	_draw_floor()
+	_draw_rug()
+	for d in dust:
+		var p := _at(float(d["lane"]), float(d["angle"]))
+		draw_circle(p, 4.5, Color(0.45, 0.36, 0.3))
+		draw_circle(p + Vector2(4, -3), 2.5, Color(0.55, 0.47, 0.4))
+	if cat_on and (_cat_solid() or int(time * 8.0) % 2 == 0):
+		_draw_cat(_at(cat_lane, cat_angle))
+	_draw_dog()
+	_draw_robot()
+	_draw_status()
+
+
+## Assoalho de tábuas com um sofá e um vaso nos cantos.
+func _draw_floor() -> void:
+	draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.62, 0.43, 0.26))
+	for row in 15:
+		var y := row * 48.0
+		draw_line(Vector2(0, y), Vector2(1280, y), Color(0.45, 0.29, 0.16), 2.0)
+		for k in 5:
+			var x := fposmod(k * 290.0 + row * 137.0, 1400.0) - 60.0
+			draw_line(Vector2(x, y), Vector2(x, y + 48.0), Color(0.45, 0.29, 0.16), 2.0)
+	Gfx.panel(self, Rect2(-30, 80, 150, 170), Color(0.25, 0.42, 0.62), 30.0, 0.0, Color.WHITE, 14.0)
+	Gfx.panel(self, Rect2(-20, 100, 105, 60), Color(0.34, 0.53, 0.74), 18.0)
+	Gfx.panel(self, Rect2(-20, 170, 105, 60), Color(0.34, 0.53, 0.74), 18.0)
+	var pot := Vector2(1205, 140)
+	for i in 7:
+		var a := i * TAU / 7.0 + sin(time) * 0.05
+		draw_circle(pot + Vector2(cos(a), sin(a)) * 40.0, 24.0, Color(0.2, 0.52, 0.28))
+	draw_circle(pot, 34.0, Color(0.78, 0.4, 0.24))
+	draw_circle(pot, 24.0, Color(0.3, 0.18, 0.1))
+
+
+func _ellipse(radius: Vector2, from: float = 0.0, to: float = TAU) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var n := maxi(4, int(96.0 * (to - from) / TAU))
+	for i in n + 1:
+		var a := lerpf(from, to, float(i) / n)
+		pts.append(CENTER + Vector2(cos(a), sin(a)) * radius)
+	return pts
+
+
+## Tapete trançado: uma faixa por volta e cordões entre elas, abertos nas quatro passagens.
+func _draw_rug() -> void:
+	var outer := _radius(LANES - 0.45)
+	draw_colored_polygon(_ellipse(outer + Vector2(8, 8)), Color(0, 0, 0, 0.25))
+	draw_colored_polygon(_ellipse(outer), Color(0.93, 0.85, 0.68))
+	var tones: Array[Color] = [Color(0.72, 0.86, 0.8), Color(0.95, 0.76, 0.66), Color(0.76, 0.82, 0.93), Color(0.96, 0.86, 0.58)]
+	for lane in range(LANES - 1, -1, -1):
+		draw_colored_polygon(_ellipse(_radius(lane + 0.47)), tones[lane])
+	draw_colored_polygon(_ellipse(_radius(-0.5)), Color(0.66, 0.24, 0.3))
+	for i in range(0, LANES - 1):
+		for q in 4:
+			var cord := _ellipse(_radius(i + 0.5), q * PI * 0.5 + GAP_HALF, (q + 1) * PI * 0.5 - GAP_HALF)
+			draw_polyline(cord, Color(0.55, 0.2, 0.28), 8.0, true)
+	draw_polyline(_ellipse(_radius(-0.5)), Color(0.93, 0.85, 0.68), 6.0, true)
+	draw_polyline(_ellipse(outer), Color(0.55, 0.2, 0.28), 8.0, true)
+	Gfx.text(self, "LAR DOCE LAR", CENTER + Vector2(0, 8), 26, Color(0.98, 0.9, 0.72))
+
+
+## Direção para onde o personagem está indo na tela.
+func _heading(r: Runner) -> Vector2:
+	var radius := _radius(r.lane)
+	return (Vector2(-sin(r.angle) * radius.x, cos(r.angle) * radius.y) * r.spin).normalized()
+
+
+func _draw_robot() -> void:
+	var p := _at(robot.lane, robot.angle)
+	var f := _heading(robot)
+	var tipped := state == State.DEAD
+	draw_circle(p + Vector2(2, 5), 19.0, Color(0, 0, 0, 0.25))
+	if turbo and state == State.PLAY:
+		for k in 3:
+			draw_circle(p - f * (24.0 + k * 10.0), 7.0 - k * 1.8, Color(1, 1, 1, 0.5 - k * 0.12))
+	# escovas girando na frente
+	for side: float in [-1.0, 1.0]:
+		var hub := p + f * 12.0 + f.orthogonal() * side * 15.0
+		for k in 3:
+			var a := time * 14.0 * side + k * TAU / 3.0
+			draw_line(hub, hub + Vector2(cos(a), sin(a)) * 9.0, Color(0.2, 0.22, 0.28), 2.0, true)
+	draw_circle(p, 18.0, Color(0.16, 0.55, 0.52))
+	draw_circle(p, 14.0, Color(0.3, 0.9, 0.8) if not tipped else Color(0.5, 0.55, 0.58))
+	for side: float in [-1.0, 1.0]:
+		var eye := p + f * 6.0 + f.orthogonal() * side * 5.0
+		if tipped:
+			draw_line(eye + Vector2(-3, -3), eye + Vector2(3, 3), Color(0.1, 0.1, 0.15), 2.0)
+			draw_line(eye + Vector2(3, -3), eye + Vector2(-3, 3), Color(0.1, 0.1, 0.15), 2.0)
+		else:
+			draw_circle(eye, 3.2, Color(0.08, 0.1, 0.18))
+			draw_circle(eye + f, 1.1, Color.WHITE)
+	draw_circle(p - f * 6.0, 3.0, Color(1.0, 0.45, 0.4))
+
+
+func _draw_dog() -> void:
+	var p := _at(dog.lane, dog.angle)
+	var f := _heading(dog)
+	var side_v := f.orthogonal()
+	var run := sin(time * 16.0) if state == State.PLAY else 0.0
+	var fur := Color(0.72, 0.46, 0.22)
+	var dark := Color(0.4, 0.23, 0.12)
+	draw_circle(p + Vector2(2, 6), 18.0, Color(0, 0, 0, 0.22))
+	for side: float in [-1.0, 1.0]:
+		for end: float in [-1.0, 1.0]:
+			draw_circle(p + side_v * side * 12.0 + f * (end * 10.0 + run * 5.0 * side * end), 5.0, dark)
+	var wag := side_v * sin(time * 12.0) * 8.0
+	draw_line(p - f * 14.0, p - f * 28.0 + wag, fur, 6.0, true)
+	draw_circle(p - f * 7.0, 13.0, fur)
+	draw_circle(p + f * 2.0, 12.0, fur)
+	var head := p + f * 15.0
+	draw_circle(head, 11.0, fur)
+	for side: float in [-1.0, 1.0]:
+		draw_circle(head + side_v * side * 11.0 - f * 3.0, 6.0, dark)
+		draw_circle(head + side_v * side * 4.0 + f * 3.0, 2.3, Color(0.08, 0.05, 0.03))
+	draw_circle(head + f * 10.0, 4.0, Color(0.12, 0.08, 0.06))
+	draw_circle(p - f * 3.0 + side_v * 4.0, 5.0, Color(0.95, 0.9, 0.8))
+
+
+func _draw_cat(p: Vector2) -> void:
+	var fur := Color(0.62, 0.64, 0.72)
+	var dark := fur.darkened(0.3)
+	draw_circle(p + Vector2(2, 4), 19.0, Color(0, 0, 0, 0.22))
+	draw_circle(p, 17.0 + sin(time * 3.0), fur)
+	draw_arc(p, 17.0, 0.2, 2.6, 16, dark, 6.0, true)
+	var head := p + Vector2(-7, -3)
+	for side: float in [-1.0, 1.0]:
+		draw_colored_polygon(
+			PackedVector2Array([head + Vector2(side * 10.0, -2.0), head + Vector2(side * 9.0, -14.0), head + Vector2(side * 2.0, -8.0)]), dark
+		)
+	draw_circle(head, 10.0, fur)
+	for side: float in [-1.0, 1.0]:
+		draw_arc(head + Vector2(side * 4.0, -1.0), 2.6, 0.2, PI - 0.2, 6, Color(0.1, 0.1, 0.15), 1.6)
+	draw_circle(head + Vector2(0, 3), 1.6, Color(1.0, 0.5, 0.6))
+	Gfx.text(self, "z", p + Vector2(14, -18 - fposmod(time * 10.0, 14.0)), 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 4)
+
+
+func _draw_status() -> void:
+	for i in 3:
+		var col := Color(1.0, 0.35, 0.5) if i < lives else Color(1, 1, 1, 0.25)
+		Gfx.heart(self, Vector2(250 + i * 34.0, 32), 26.0, col)
+	if state != State.READY:
+		return
+	var msg := "Prepare-se!"
+	if lives == 3:
+		match level:
+			1:
+				msg = "As visitas vêm aí! Aspire o tapete sem trombar no Biscoito."
+			2:
+				msg = "Biscoito aprendeu a trocar de volta!"
+			3:
+				msg = "O gato Mingau resolveu cochilar no tapete..."
+	Gfx.text(self, msg, Vector2(640, 232), 28, Color(1, 0.97, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 10)
+	Gfx.text(self, "Nas passagens, aperte a seta para trocar de volta.  Espaço = turbo", Vector2(640, 544), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 8)
