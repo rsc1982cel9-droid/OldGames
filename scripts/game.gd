@@ -29,6 +29,13 @@ var games: Array[Dictionary] = [
 		"scene": "res://games/invasao_brinquedos/invasao_brinquedos.tscn",
 		"color": Color(1.0, 0.8, 0.25),
 	},
+	{
+		"id": "ratinho",
+		"title": "Ratinho na Despensa",
+		"desc": "Junte as migalhas entre as prateleiras e fuja dos gatos!",
+		"scene": "res://games/ratinho_despensa/ratinho_despensa.tscn",
+		"color": Color(0.75, 0.55, 1.0),
+	},
 ]
 
 var touch_mode: bool = false
@@ -172,6 +179,14 @@ func sfx(kind: String) -> void:
 			# passo curto e abafado, com um pouco de variação para não soar repetido
 			var f := randf_range(150.0, 185.0)
 			_tones([[f, f * 0.55, 0.035, 0], [0.0, 0.0, 0.012, 2]], 0.2)
+		"crumb_a":
+			_tones([[900.0, 1100.0, 0.035, 0]], 0.14)
+		"crumb_b":
+			_tones([[1100.0, 900.0, 0.035, 0]], 0.14)
+		"meow":
+			_tones([[500.0, 820.0, 0.12, 1], [820.0, 420.0, 0.26, 1]], 0.09)
+		"snap":
+			_tones([[900.0, 900.0, 0.03, 2], [240.0, 90.0, 0.09, 1]], 0.25)
 		"bark":
 			# "au-au": dois latidos curtos com uma pausa
 			_tones([[620.0, 260.0, 0.08, 1], [0.0, 0.0, 0.06, 0], [560.0, 240.0, 0.09, 1]])

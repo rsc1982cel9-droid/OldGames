@@ -1,8 +1,8 @@
 extends Node2D
-## Menu principal: três cartões de jogo com recorde de cada um.
+## Menu principal: um cartão por jogo com recorde de cada um.
 
-const CARD_SIZE := Vector2(360, 440)
-const CARD_GAP := 40.0
+const CARD_SIZE := Vector2(290, 440)
+const CARD_GAP := 24.0
 const CARD_TOP := 190.0
 
 var _selected: int = 0
@@ -34,7 +34,7 @@ func _input(event: InputEvent) -> void:
 			_selected = (_selected + 1) % n
 		elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 			Game.play(_selected)
-		elif key in [KEY_1, KEY_2, KEY_3] and key - KEY_1 < n:
+		elif key in [KEY_1, KEY_2, KEY_3, KEY_4] and key - KEY_1 < n:
 			Game.play(key - KEY_1)
 	elif event is InputEventMouseMotion:
 		for i in n:
@@ -80,14 +80,14 @@ func _draw_card(i: int) -> void:
 		r.position.y -= 12.0 + sin(_time * 4.0) * 3.0
 		Gfx.glow(self, r.get_center(), 330.0, Color(col.r, col.g, col.b, 0.22), 6)
 	Gfx.panel(self, r, Color(0.14, 0.13, 0.28), 28.0, 3.0, col if sel else Color(col.r, col.g, col.b, 0.4), 26.0)
-	var art := Rect2(r.position + Vector2(16, 16), Vector2(328, 190))
+	var art := Rect2(r.position + Vector2(16, 16), Vector2(CARD_SIZE.x - 32.0, 190))
 	Gfx.panel(self, art, col.darkened(0.35), 20.0)
-	Gfx.vgrad(self, Rect2(art.position + Vector2(8, 8), Vector2(312, 90)), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.0))
+	Gfx.vgrad(self, Rect2(art.position + Vector2(8, 8), Vector2(CARD_SIZE.x - 48.0, 90)), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.0))
 	_draw_icon(str(g["id"]), art)
-	Gfx.text(self, str(g["title"]), r.position + Vector2(180, 248), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 5)
-	Gfx.paragraph(self, str(g["desc"]), r.position + Vector2(30, 282), 300.0, 19, Color(1, 1, 1, 0.78))
-	Gfx.text(self, "Recorde: %d" % Game.get_best(str(g["id"])), r.position + Vector2(180, 376), 22, Color(1, 0.9, 0.5))
-	var pill := Rect2(r.position + Vector2(90, 388), Vector2(180, 40))
+	Gfx.text(self, str(g["title"]), r.position + Vector2(CARD_SIZE.x * 0.5, 248), 23, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 5)
+	Gfx.paragraph(self, str(g["desc"]), r.position + Vector2(22, 282), CARD_SIZE.x - 44.0, 18, Color(1, 1, 1, 0.78))
+	Gfx.text(self, "Recorde: %d" % Game.get_best(str(g["id"])), r.position + Vector2(CARD_SIZE.x * 0.5, 376), 22, Color(1, 0.9, 0.5))
+	var pill := Rect2(r.position + Vector2(CARD_SIZE.x * 0.5 - 90.0, 388), Vector2(180, 40))
 	Gfx.panel(self, pill, col if sel else Color(col.r, col.g, col.b, 0.5), 20.0)
 	Gfx.text(self, "JOGAR", pill.position + Vector2(90, 28), 22, Color(0.1, 0.08, 0.18))
 
@@ -101,7 +101,7 @@ func _draw_icon(id: String, art: Rect2) -> void:
 			Chars.baby(self, Vector2(c.x + 60, c.y + 62), 1.0, _time + 0.5, 1.15)
 		"sorvete":
 			draw_rect(Rect2(art.position.x + 8, art.end.y - 50, art.size.x - 16, 42), Color(0.7, 0.95, 1.0, 0.35))
-			Gfx.panel(self, Rect2(c.x - 130, c.y + 38, 90, 26), Color(0.85, 0.97, 1.0), 10.0)
+			Gfx.panel(self, Rect2(c.x - 118, c.y + 38, 80, 26), Color(0.85, 0.97, 1.0), 10.0)
 			Chars.scooper(self, Vector2(c.x - 85, c.y + 40), 1.0, _time, 0.85)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(40, -10), c + Vector2(100, -10), c + Vector2(70, 70)]), Color(0.85, 0.6, 0.3))
 			draw_circle(c + Vector2(70, -18), 28.0, Color(1.0, 0.6, 0.75))
@@ -113,3 +113,26 @@ func _draw_icon(id: String, art: Rect2) -> void:
 			Chars.teddy(self, c + Vector2(90, -35 + sin(_time * 2.0 + 2.0) * 4.0), 1.2, _time)
 			Gfx.panel(self, Rect2(c.x - 22, c.y + 52, 44, 18), Color(0.9, 0.9, 1.0), 8.0)
 			Chars.ball(self, c + Vector2(0, 30 - fmod(_time * 90.0, 70.0)), 6.0, Color(1.0, 0.85, 0.3))
+		"ratinho":
+			# queijo, gato espiando e o ratinho
+			draw_rect(Rect2(art.position.x + 8, art.end.y - 40, art.size.x - 16, 32), Color(0, 0, 0, 0.25))
+			var cat := c + Vector2(62, 8 + sin(_time * 2.0) * 4.0)
+			var orange := Color(0.95, 0.55, 0.2)
+			for side in [-1.0, 1.0]:
+				draw_colored_polygon(PackedVector2Array([cat + Vector2(side * 46, -14), cat + Vector2(side * 38, -68), cat + Vector2(side * 8, -38)]), orange.darkened(0.3))
+			draw_circle(cat, 46.0, orange)
+			for side in [-1.0, 1.0]:
+				draw_circle(cat + Vector2(side * 18, -8), 12.0, Color(0.75, 1.0, 0.3))
+				draw_line(cat + Vector2(side * 18, -18), cat + Vector2(side * 18, 2), Color(0.1, 0.1, 0.1), 4.0)
+				draw_line(cat + Vector2(side * 20, 16), cat + Vector2(side * 66, 10), Color(1, 1, 1, 0.7), 1.5)
+			draw_circle(cat + Vector2(0, 12), 6.0, Color(1.0, 0.5, 0.6))
+			var m := c + Vector2(-55, 42)
+			var fur := Color(0.78, 0.76, 0.82)
+			draw_arc(m + Vector2(-30, -6), 16.0, 0.4, PI, 10, Color(1.0, 0.65, 0.72), 3.0)
+			draw_circle(m, 22.0, fur)
+			draw_circle(m + Vector2(12, -30), 12.0, fur)
+			draw_circle(m + Vector2(12, -30), 7.0, Color(1.0, 0.65, 0.72))
+			draw_circle(m + Vector2(20, -10), 17.0, fur)
+			draw_circle(m + Vector2(38, -6), 4.0, Color(1.0, 0.65, 0.72))
+			draw_circle(m + Vector2(26, -15), 3.0, Color(0.1, 0.08, 0.1))
+			draw_colored_polygon(PackedVector2Array([m + Vector2(-70, 24), m + Vector2(-32, 24), m + Vector2(-32, -6)]), Color(1.0, 0.82, 0.25))
