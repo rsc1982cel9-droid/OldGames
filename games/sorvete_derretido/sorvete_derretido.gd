@@ -1,7 +1,13 @@
 extends Minigame
 ## Sorvete Derretido — inspirado em Frostbite.
-## Um sorveteiro pula entre blocos de gelo flutuantes. Cada bloco novo vira uma bola de sorvete;
+## Um sorveteiro pula entre blocos de gelo flutuantes. Cada andar de gelo novo vira uma bola de sorvete;
 ## com bolas suficientes, chegue à praia para montar o sorvete antes que o sol derreta tudo.
+##
+## Dificuldade por fase:
+## - Gelo: começa com pedacinhos colados (dá para andar de um para o outro), depois ficam menores,
+##   e a partir da fase 3 alguns grupos "respiram": abrem e fecham, deixando água entre os pedaços.
+## - Água: peixes (fase 2+) empurram o sorveteiro; caranguejos (fase 3+) beliscam.
+## - Praia de cima: um cachorro fica no canto e só persegue quem estiver no mesmo andar.
 
 enum State { PLAY, DEAD, WON }
 
@@ -9,9 +15,15 @@ const LANE_Y: Array[float] = [650.0, 560.0, 470.0, 380.0, 290.0, 200.0]
 const TOP_LANE := 5
 const HOP_TIME := 0.24
 const PLAYER_SPEED := 210.0
-const WRAP_MIN := -100.0
-const WRAP_LEN := 1480.0
+const CLUSTERS_PER_LANE := 5
+const CLUSTER_SPACING := 370.0
+const WRAP_MIN := -285.0
+const WRAP_LEN := CLUSTERS_PER_LANE * CLUSTER_SPACING
+## Distância abaixo da qual dois pedaços de gelo contam como colados (dá para andar entre eles).
+const JOIN_GAP := 4.0
 const CONE_X := 150.0
+const DOG_HOME := 1225.0
+const DOG_GRACE := 0.45
 const SCOOP_COLORS: Array[Color] = [
 	Color(1.0, 0.6, 0.75), Color(0.65, 0.95, 0.8), Color(1.0, 0.95, 0.7),
 	Color(0.62, 0.42, 0.3), Color(1.0, 0.45, 0.5), Color(0.6, 0.75, 1.0),
@@ -32,14 +44,32 @@ var hopping: bool = false
 var hop_t: float = 0.0
 var hop_to: int = 0
 var facing: float = 1.0
+## Pedaço de gelo onde o jogador está: {"c": grupo, "i": índice do pedaço}. Vazio na praia.
 var stand: Dictionary = {}
+## Posição do jogador relativa ao centro do pedaço em que está.
+var stand_off: float = 0.0
+## Empurrão de peixe acumulado neste quadro.
+var push_dx: float = 0.0
 ## Praia que reativa os blocos: a do lado oposto ao de onde a travessia começou.
 var refresh_lane: int = TOP_LANE
 var dead_msg: String = ""
 
+## Grupos de pedaços de gelo: {lane, cx, vx, n, pw, gap, breathe, gmax, bspd, phase}.
 var floes: Array[Dictionary] = []
+## Cada andar de gelo vale uma bola até ser pisado.
+var lane_fresh: Array[bool] = [true, true, true, true, true, true]
 var gulls: Array[Dictionary] = []
 var gull_t: float = 4.0
+## Peixes e caranguejos: {kind, lane, x, dir, spd}.
+var critters: Array[Dictionary] = []
+var critter_t: float = 4.0
+
+var dog_x: float = DOG_HOME
+var dog_face: float = -1.0
+var dog_running: bool = false
+var dog_bark_t: float = 1.0
+var dog_bark_anim: float = 0.0
+var top_t: float = 0.0
 
 
 func configure() -> void:
@@ -58,22 +88,48 @@ func new_level() -> void:
 	build_floes()
 	start_life()
 	popup("Fase %d" % level, Vector2(640, 330), Color(1, 0.95, 0.7))
+	var news := ""
+	match level:
+		2:
+			news = "Cuidado: peixes empurram você!"
+		3:
+			news = "Caranguejos beliscam! O gelo começa a rachar."
+		5:
+			news = "Todo o gelo está rachando!"
+	if news != "":
+		popup(news, Vector2(640, 380), Color(0.8, 0.95, 1.0))
+
+
+## Formato do gelo de um andar conforme a fase.
+func _lane_style(l: int) -> Dictionary:
+	var n := 4 if level == 1 else 3
+	if level >= 4 and l % 2 == 1:
+		n = 2
+	var pw := 52.0 if level == 1 else maxf(42.0, 58.0 - 2.0 * level)
+	var breathe := level >= 5 or (level >= 3 and l % 2 == 0)
+	var gmax := 36.0 + 4.0 * minf(float(level - 3), 4.0)
+	return {"n": n, "pw": pw, "breathe": breathe, "gmax": gmax}
 
 
 func build_floes() -> void:
 	floes.clear()
-	var width := maxf(110.0, 175.0 - 8.0 * level)
 	for l in range(1, TOP_LANE):
 		var dir := 1.0 if l % 2 == 0 else -1.0
 		var spd := (60.0 + 16.0 * l + 8.0 * level) * dir
-		var off := randf() * 370.0
-		for k in 4:
+		var off := randf() * CLUSTER_SPACING
+		var st := _lane_style(l)
+		for k in CLUSTERS_PER_LANE:
 			floes.append({
 				"lane": l,
-				"x": WRAP_MIN + off + k * 370.0,
-				"w": width + randf_range(-10.0, 10.0),
+				"cx": WRAP_MIN + off + k * CLUSTER_SPACING,
 				"vx": spd,
-				"fresh": true,
+				"n": int(st["n"]),
+				"pw": float(st["pw"]) + randf_range(-3.0, 3.0),
+				"gap": 0.0,
+				"breathe": bool(st["breathe"]),
+				"gmax": float(st["gmax"]),
+				"bspd": 1.1 + 0.08 * level + randf_range(-0.15, 0.15),
+				"phase": randf() * TAU,
 			})
 
 
@@ -83,10 +139,14 @@ func start_life() -> void:
 	px = 640.0
 	hopping = false
 	stand = {}
+	stand_off = 0.0
 	refresh_lane = TOP_LANE
 	melt = 1.0
 	gulls.clear()
 	gull_t = 3.0
+	critters.clear()
+	critter_t = 3.5
+	top_t = 0.0
 	_reset_floes()
 
 
@@ -95,6 +155,9 @@ func start_life() -> void:
 func tick(delta: float) -> void:
 	_move_floes(delta)
 	_update_gulls(delta)
+	push_dx = 0.0
+	_update_critters(delta)
+	_update_dog(delta)
 	match state:
 		State.PLAY:
 			_play(delta)
@@ -118,12 +181,26 @@ func tick(delta: float) -> void:
 
 
 func _move_floes(delta: float) -> void:
-	for f in floes:
-		f["x"] = float(f["x"]) + float(f["vx"]) * delta
-		if float(f["vx"]) > 0.0 and float(f["x"]) > WRAP_MIN + WRAP_LEN:
-			f["x"] = float(f["x"]) - WRAP_LEN
-		elif float(f["vx"]) < 0.0 and float(f["x"]) < WRAP_MIN:
-			f["x"] = float(f["x"]) + WRAP_LEN
+	for c in floes:
+		c["cx"] = float(c["cx"]) + float(c["vx"]) * delta
+		if float(c["vx"]) > 0.0 and float(c["cx"]) > WRAP_MIN + WRAP_LEN:
+			c["cx"] = float(c["cx"]) - WRAP_LEN
+		elif float(c["vx"]) < 0.0 and float(c["cx"]) < WRAP_MIN:
+			c["cx"] = float(c["cx"]) + WRAP_LEN
+		if bool(c["breathe"]):
+			var k := 0.5 - 0.5 * cos(time * float(c["bspd"]) + float(c["phase"]))
+			c["gap"] = float(c["gmax"]) * k
+
+
+func _piece_x(c: Dictionary, i: int) -> float:
+	var n := int(c["n"])
+	return float(c["cx"]) + (i - (n - 1) * 0.5) * (float(c["pw"]) + float(c["gap"]))
+
+
+## Verdadeiro se o pedaço i do grupo está colado no vizinho do lado `side` (-1 ou 1).
+func _joined(c: Dictionary, i: int, side: int) -> bool:
+	var j := i + side
+	return j >= 0 and j < int(c["n"]) and float(c["gap"]) < JOIN_GAP
 
 
 ## Ao chegar na praia oposta à de partida, os blocos voltam a valer bola e o alvo inverte.
@@ -137,8 +214,8 @@ func _try_refresh() -> void:
 
 ## Todos os blocos voltam a valer bola de sorvete.
 func _reset_floes() -> void:
-	for f in floes:
-		f["fresh"] = true
+	for l in lane_fresh.size():
+		lane_fresh[l] = true
 
 
 func _py() -> float:
@@ -161,20 +238,46 @@ func _play(delta: float) -> void:
 	if dir != 0.0:
 		facing = signf(dir)
 	if not stand.is_empty():
-		px += float(stand["vx"]) * delta
-	px += dir * PLAYER_SPEED * delta
-	if not stand.is_empty():
-		var half := float(stand["w"]) * 0.5 - 12.0
-		px = clampf(px, float(stand["x"]) - half, float(stand["x"]) + half)
+		if not _walk_on_ice(dir * PLAYER_SPEED * delta, false):
+			return
+		if push_dx != 0.0 and not _walk_on_ice(push_dx, true):
+			_lose("Um peixe empurrou você na água!", true)
+			burst(Vector2(px, LANE_Y[lane]), Color(0.6, 0.9, 1.0), 20, 240.0, 500.0)
+			return
+		px = _piece_x(stand["c"], int(stand["i"])) + stand_off
 		if px < -8.0 or px > 1288.0:
 			_lose("A correnteza levou você!", true)
 			return
 	else:
-		px = clampf(px, 30.0, 1250.0)
+		px = clampf(px + dir * PLAYER_SPEED * delta, 30.0, 1250.0)
 	if Input.is_action_just_pressed("up") and lane < TOP_LANE:
 		_start_hop(lane + 1)
 	elif Input.is_action_just_pressed("down") and lane > 0:
 		_start_hop(lane - 1)
+
+
+## Move o jogador sobre o gelo. Passa para o pedaço vizinho se estiverem colados.
+## Andando, o jogador para na borda; empurrado (`pushed`), cai na água e a função devolve falso.
+func _walk_on_ice(dx: float, pushed: bool) -> bool:
+	var c: Dictionary = stand["c"]
+	var i := int(stand["i"])
+	var pw := float(c["pw"])
+	var half := pw * 0.5 - 12.0
+	stand_off += dx
+	for side: int in [-1, 1]:
+		var beyond := stand_off * side
+		if beyond <= half:
+			continue
+		if _joined(c, i, side):
+			if beyond > pw * 0.5:
+				i += side
+				stand_off -= side * (pw + float(c["gap"]))
+		elif pushed:
+			return false
+		else:
+			stand_off = side * half
+	stand["i"] = i
+	return true
 
 
 func _start_hop(to: int) -> void:
@@ -193,6 +296,7 @@ func _land() -> void:
 		_try_refresh()
 		return
 	if lane == TOP_LANE:
+		top_t = 0.0
 		_try_refresh()
 		if scoops >= need:
 			state = State.WON
@@ -204,14 +308,19 @@ func _land() -> void:
 		else:
 			popup("Faltam %d bolas!" % (need - scoops), pos + Vector2(0, -90), Color(1, 0.85, 0.5))
 		return
-	for f in floes:
-		if int(f["lane"]) == lane and absf(px - float(f["x"])) <= float(f["w"]) * 0.5 + 4.0:
-			stand = f
-			if bool(f["fresh"]):
+	for c in floes:
+		if int(c["lane"]) != lane:
+			continue
+		var pw := float(c["pw"])
+		for i in int(c["n"]):
+			var x := _piece_x(c, i)
+			if absf(px - x) > pw * 0.5 + 4.0:
+				continue
+			stand = {"c": c, "i": i}
+			stand_off = clampf(px - x, -pw * 0.5 + 12.0, pw * 0.5 - 12.0)
+			if lane_fresh[lane]:
 				# pisar num bloco gasta todos os blocos deste andar
-				for g in floes:
-					if int(g["lane"]) == lane:
-						g["fresh"] = false
+				lane_fresh[lane] = false
 				if scoops < need:
 					scoops += 1
 					add_score(10)
@@ -261,12 +370,79 @@ func _update_gulls(delta: float) -> void:
 				_lose("A gaivota roubou a casquinha!", false)
 
 
+## Peixes (fase 2+) empurram; caranguejos (fase 3+) beliscam. Dá para pular por cima deles.
+func _update_critters(delta: float) -> void:
+	if state == State.PLAY and level >= 2:
+		critter_t -= delta
+		if critter_t <= 0.0:
+			critter_t = maxf(1.4, 6.0 - 0.5 * level) + randf_range(0.0, 1.5)
+			var kind := "crab" if level >= 3 and randf() < 0.4 else "fish"
+			var d := 1.0 if randf() < 0.5 else -1.0
+			var spd := 150.0 + 15.0 * level if kind == "fish" else 70.0 + 8.0 * level
+			critters.append({
+				"kind": kind,
+				"lane": 1 + randi() % 4,
+				"x": -40.0 if d > 0.0 else 1320.0,
+				"dir": d,
+				"spd": spd,
+			})
+	for i in range(critters.size() - 1, -1, -1):
+		var c := critters[i]
+		var d := float(c["dir"])
+		c["x"] = float(c["x"]) + d * float(c["spd"]) * delta
+		var x := float(c["x"])
+		if x < -60.0 or x > 1340.0:
+			critters.remove_at(i)
+			continue
+		if state != State.PLAY or hopping or stand.is_empty() or int(c["lane"]) != lane:
+			continue
+		if str(c["kind"]) == "crab":
+			if absf(px - x) < 28.0:
+				_lose("O caranguejo beliscou você!", false)
+		elif absf(px - x) < 30.0:
+			# o peixe empurra o sorveteiro para a frente dele
+			var ahead := x + d * 30.0
+			if (ahead - px) * d > 0.0:
+				push_dx += ahead - px
+
+
+## O cachorro espera no canto da praia de cima e só persegue quem pisa nela.
+func _update_dog(delta: float) -> void:
+	var on_top := state == State.PLAY and lane == TOP_LANE and not hopping
+	if on_top:
+		top_t += delta
+	var chase := on_top and top_t > DOG_GRACE
+	var target := px if chase else DOG_HOME
+	var spd := minf(185.0, 95.0 + 12.0 * level) if chase else 150.0
+	var before := dog_x
+	dog_x = move_toward(dog_x, target, spd * delta)
+	dog_running = absf(dog_x - before) > 0.01
+	if dog_running:
+		dog_face = signf(dog_x - before)
+	elif not chase:
+		dog_face = -1.0
+	if chase and absf(dog_x - px) < 26.0:
+		_lose("O cachorro pegou sua casquinha!", false)
+	dog_bark_anim = maxf(0.0, dog_bark_anim - delta)
+	dog_bark_t -= delta
+	if dog_bark_t <= 0.0:
+		Game.sfx("bark")
+		dog_bark_anim = 0.35
+		dog_bark_t = randf_range(0.6, 0.9) if chase else randf_range(1.8, 3.2)
+
+
 # ------------------------------------------------------------------- desenho
 
 func _draw() -> void:
 	_draw_background()
 	_draw_waves_and_floes()
+	for c in critters:
+		if str(c["kind"]) == "crab":
+			_draw_crab(c)
+		else:
+			_draw_fish(c)
 	_draw_shore()
+	_draw_dog()
 	for g in gulls:
 		_draw_gull(g)
 	_draw_player()
@@ -302,19 +478,113 @@ func _draw_waves_and_floes() -> void:
 		for i in 42:
 			pts.append(Vector2(i * 32.0, y + sin(time * 2.0 + i * 0.6 + l) * 3.0))
 		draw_polyline(pts, Color(1, 1, 1, 0.22), 2.0)
-	for f in floes:
-		var x := float(f["x"])
-		var w := float(f["w"])
-		var y := LANE_Y[int(f["lane"])]
-		var fresh := bool(f["fresh"])
+	for c in floes:
+		var y := LANE_Y[int(c["lane"])]
+		var fresh := lane_fresh[int(c["lane"])]
 		var top := Color(0.9, 0.98, 1.0) if fresh else Color(1.0, 0.72, 0.82)
 		var side := Color(0.55, 0.82, 0.98) if fresh else Color(0.92, 0.5, 0.65)
-		Gfx.panel(self, Rect2(x - w * 0.5 + 4, y + 8, w - 8, 24), Color(side.r, side.g, side.b, 0.55), 12.0)
-		Gfx.panel(self, Rect2(x - w * 0.5, y - 3, w, 24), top, 12.0, 2.0, side, 8.0)
-		Gfx.vgrad(self, Rect2(x - w * 0.5 + 8, y - 1, w - 16, 8), Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.0))
-		if fresh:
-			var tw := 0.5 + 0.5 * sin(time * 4.0 + x * 0.05)
-			draw_circle(Vector2(x + w * 0.25, y + 6), 2.5 * tw + 1.0, Color(1, 1, 1, 0.9))
+		var pw := float(c["pw"])
+		# pedaços colados encostam um no outro (1 px de sobra para não aparecer fresta)
+		var w := pw + (1.0 if float(c["gap"]) < JOIN_GAP else 0.0)
+		for i in int(c["n"]):
+			var x := _piece_x(c, i)
+			if x < -80.0 or x > 1360.0:
+				continue
+			Gfx.panel(self, Rect2(x - w * 0.5 + 3, y + 8, w - 6, 24), Color(side.r, side.g, side.b, 0.55), 10.0)
+			Gfx.panel(self, Rect2(x - w * 0.5, y - 3, w, 24), top, 10.0, 2.0, side, 6.0)
+			Gfx.vgrad(self, Rect2(x - w * 0.5 + 6, y - 1, w - 12, 8), Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.0))
+			if fresh:
+				var tw := 0.5 + 0.5 * sin(time * 4.0 + x * 0.05)
+				draw_circle(Vector2(x + w * 0.2, y + 6), 2.5 * tw + 1.0, Color(1, 1, 1, 0.9))
+			# rachadura nos grupos que se abrem
+			if bool(c["breathe"]) and i < int(c["n"]) - 1 and float(c["gap"]) < JOIN_GAP * 3.0:
+				var sx := x + pw * 0.5 + float(c["gap"]) * 0.5
+				draw_line(Vector2(sx, y - 2), Vector2(sx - 3, y + 8), side.darkened(0.2), 2.0)
+				draw_line(Vector2(sx - 3, y + 8), Vector2(sx + 2, y + 18), side.darkened(0.2), 2.0)
+
+
+func _draw_fish(c: Dictionary) -> void:
+	var d := float(c["dir"])
+	var x := float(c["x"])
+	var p := Vector2(x, LANE_Y[int(c["lane"])] + 16.0 + sin(time * 6.0 + x * 0.05) * 3.0)
+	var body := Color(1.0, 0.55, 0.2)
+	var dark := Color(0.9, 0.35, 0.15)
+	var flap := sin(time * 14.0) * 4.0
+	draw_colored_polygon(
+		PackedVector2Array([p + Vector2(-d * 14.0, 0), p + Vector2(-d * 30.0, -11.0 + flap), p + Vector2(-d * 30.0, 11.0 + flap)]), dark
+	)
+	draw_colored_polygon(
+		PackedVector2Array([p + Vector2(-d * 6.0, -9.0), p + Vector2(d * 6.0, -9.0), p + Vector2(-d * 4.0, -20.0)]), dark
+	)
+	draw_circle(p + Vector2(-d * 4.0, 0), 12.0, body)
+	draw_circle(p + Vector2(d * 6.0, 0), 11.0, body)
+	draw_circle(p + Vector2(d * 10.0, -3.0), 3.5, Color(1, 1, 1))
+	draw_circle(p + Vector2(d * 11.0, -3.0), 1.8, Color(0.1, 0.1, 0.15))
+	# linha d'água por cima do peixe
+	draw_rect(Rect2(p.x - 34.0, p.y + 6.0, 68.0, 8.0), Color(0.2, 0.6, 0.85, 0.55))
+	draw_line(Vector2(p.x - 30.0, p.y + 6.0), Vector2(p.x + 30.0, p.y + 6.0), Color(1, 1, 1, 0.5), 2.0)
+
+
+func _draw_crab(c: Dictionary) -> void:
+	var x := float(c["x"])
+	var p := Vector2(x, LANE_Y[int(c["lane"])] + 12.0)
+	var red := Color(0.92, 0.25, 0.22)
+	var dark := Color(0.7, 0.15, 0.15)
+	for side in [-1.0, 1.0]:
+		for k in 3:
+			var wig := sin(time * 16.0 + k * 1.3 + side) * 3.0
+			draw_line(p + Vector2(side * 10.0, 2.0 + k * 3.0), p + Vector2(side * (24.0 + k * 2.0), 14.0 + k * 2.0 + wig), dark, 2.5)
+		var claw := p + Vector2(side * 24.0, -12.0 + sin(time * 8.0 + side) * 3.0)
+		draw_line(p + Vector2(side * 10.0, -4.0), claw, red, 4.0)
+		draw_circle(claw, 7.0, red)
+		draw_colored_polygon(
+			PackedVector2Array([claw + Vector2(-3.0, -8.0), claw + Vector2(3.0, -8.0), claw + Vector2(0.0, -1.0)]), Color(0.2, 0.6, 0.85)
+		)
+		draw_line(p + Vector2(side * 5.0, -10.0), p + Vector2(side * 6.0, -20.0), dark, 2.0)
+		draw_circle(p + Vector2(side * 6.0, -21.0), 3.5, Color(1, 1, 1))
+		draw_circle(p + Vector2(side * 6.0, -21.0), 1.6, Color(0.1, 0.1, 0.15))
+	draw_circle(p, 15.0, red)
+	draw_circle(p + Vector2(-5.0, -5.0), 5.0, Color(1, 1, 1, 0.3))
+	draw_arc(p + Vector2(0, 2.0), 5.0, 0.3, PI - 0.3, 6, Color(0.4, 0.05, 0.08), 1.5)
+
+
+func _draw_dog() -> void:
+	var d := dog_face
+	var base := Vector2(dog_x, LANE_Y[TOP_LANE] + 6.0)
+	var bob := absf(sin(time * 14.0)) * 3.0 if dog_running else 0.0
+	var body := base + Vector2(0, -24.0 - bob)
+	var fur := Color(0.76, 0.52, 0.3)
+	var dark := Color(0.48, 0.3, 0.17)
+	draw_circle(base + Vector2(0, -2), 20.0, Color(0, 0, 0, 0.12))
+	# patas
+	for k in 4:
+		var lx := -15.0 + k * 10.0
+		var sw := sin(time * 14.0 + k * 1.6) * 6.0 if dog_running else 0.0
+		draw_line(body + Vector2(lx, 6.0), base + Vector2(lx + sw, -2.0), dark, 5.0, true)
+	# rabo abanando
+	var wag := sin(time * (20.0 if dog_running else 9.0)) * 0.7
+	var tail0 := body + Vector2(-d * 18.0, -4.0)
+	draw_line(tail0, tail0 + Vector2(-d * cos(wag) * 14.0, -10.0 - sin(wag) * 8.0), fur, 5.0, true)
+	# corpo
+	draw_circle(body + Vector2(-8.0, 0), 13.0, fur)
+	draw_circle(body + Vector2(8.0, 0), 13.0, fur)
+	draw_rect(Rect2(body + Vector2(-8.0, -13.0), Vector2(16.0, 26.0)), fur)
+	draw_circle(body + Vector2(-6.0, -4.0), 6.0, dark)
+	# cabeça
+	var head := body + Vector2(d * 20.0, -14.0)
+	draw_line(head + Vector2(-d * 9.0, 8.0), head + Vector2(-d * 2.0, 12.0), Color(0.9, 0.2, 0.25), 4.0)
+	draw_circle(head, 12.0, fur)
+	draw_circle(head + Vector2(d * 11.0, 4.0), 7.5, Color(0.92, 0.76, 0.56))
+	draw_circle(head + Vector2(d * 17.0, 1.0), 3.5, Color(0.1, 0.08, 0.08))
+	draw_colored_polygon(
+		PackedVector2Array([head + Vector2(-d * 2.0, -10.0), head + Vector2(-d * 13.0, -6.0), head + Vector2(-d * 8.0, 10.0)]), dark
+	)
+	draw_circle(head + Vector2(d * 4.0, -4.0), 2.5, Color(0.1, 0.08, 0.08))
+	if dog_bark_anim > 0.0:
+		draw_colored_polygon(
+			PackedVector2Array([head + Vector2(d * 7.0, 9.0), head + Vector2(d * 19.0, 8.0), head + Vector2(d * 14.0, 15.0)]), Color(0.6, 0.1, 0.15)
+		)
+		Gfx.text(self, "AU! AU!", head + Vector2(-d * 6.0, -24.0), 18, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 4)
 
 
 func _draw_shore() -> void:
@@ -332,6 +602,14 @@ func _draw_shore() -> void:
 		PackedVector2Array([Vector2(533, top_y - 90), Vector2(587, top_y - 90), Vector2(560, top_y - 135)]),
 		Color(1, 1, 1)
 	)
+	# casinha do cachorro
+	var hx := DOG_HOME + 10.0
+	draw_rect(Rect2(hx - 30, top_y - 52, 60, 50), Color(0.75, 0.35, 0.3))
+	draw_colored_polygon(
+		PackedVector2Array([Vector2(hx - 38, top_y - 50), Vector2(hx + 38, top_y - 50), Vector2(hx, top_y - 82)]),
+		Color(0.55, 0.22, 0.2)
+	)
+	Gfx.panel(self, Rect2(hx - 14, top_y - 34, 28, 32), Color(0.2, 0.1, 0.1), 12.0)
 	# sorvete em construção
 	_draw_cone(Vector2(CONE_X, top_y + 8.0))
 	# praia de baixo

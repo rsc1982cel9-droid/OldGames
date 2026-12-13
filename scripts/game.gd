@@ -152,6 +152,9 @@ func sfx(kind: String) -> void:
 			_tones([[300.0, 60.0, 0.20, 2]])
 		"step":
 			_tones([[500.0, 380.0, 0.05, 0]])
+		"bark":
+			# "au-au": dois latidos curtos com uma pausa
+			_tones([[620.0, 260.0, 0.08, 1], [0.0, 0.0, 0.06, 0], [560.0, 240.0, 0.09, 1]])
 
 
 func _tones(list: Array) -> void:

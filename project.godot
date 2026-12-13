@@ -5,7 +5,7 @@ config_version=5
 
 config/name="OldGames"
 config/description="Coleção de minijogos clássicos reinventados"
-config/version="1.1.0"
+config/version="1.2.0"
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.07, 0.06, 0.15, 1)
