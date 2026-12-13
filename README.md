@@ -11,7 +11,7 @@ Feito em **Godot 4.7** (GDScript), 2D desenhado por código, sem arquivos de art
 | **Entrega Expressa** | jogos de corrida | Um motoboy ultrapassa o trânsito para entregar a pizza antes que esfrie. |
 | **Ratinho na Despensa** | jogos de labirinto | Um ratinho junta migalhas entre as prateleiras e usa o queijo fedido para assustar os gatos. |
 | **Robô Faxineiro** | jogos de desvio | O robô Bolota aspira o tapete antes das visitas chegarem, desviando do cachorro Biscoito. |
-| **Invasão dos Brinquedos** | Megamania | Brinquedos vivos invadem o quarto em oito fases, até a chefe Caixa Surpresa; defenda-se com o lança-bolinhas e cuide das pilhas. |
+| **Invasão dos Brinquedos** | Megamania | Brinquedos vivos invadem o quarto em dezesseis fases, com dois chefes; defenda-se com o lança-bolinhas e cuide das pilhas. |
 
 ## Controles
 

@@ -241,3 +241,129 @@ static func jack_box(ci: CanvasItem, pos: Vector2, s: float = 1.0, t: float = 0.
 	ci.draw_circle(Vector2(0, 40), 14.0, Color(1.0, 0.85, 0.3))
 	Gfx.text(ci, "?", Vector2(0, 49), 26, Color(0.4, 0.2, 0.6))
 	_end(ci)
+
+
+const TOY_PAINT: Array[Color] = [Color(0.95, 0.35, 0.4), Color(0.35, 0.65, 0.95), Color(1.0, 0.8, 0.25), Color(0.45, 0.8, 0.45)]
+
+
+## Locomotiva ou vagão do trenzinho de madeira.
+static func wagon(ci: CanvasItem, pos: Vector2, s: float, facing: float, engine: bool, tone: int, t: float = 0.0) -> void:
+	_begin(ci, pos, facing, s)
+	if engine:
+		Gfx.panel(ci, Rect2(-22, -10, 44, 22), Color(0.2, 0.6, 0.45), 6.0)
+		Gfx.panel(ci, Rect2(-22, -24, 20, 18), Color(0.95, 0.35, 0.4), 4.0)
+		ci.draw_rect(Rect2(8, -22, 9, 13), Color(0.2, 0.2, 0.28))
+		for k in 3:
+			var up := fposmod(t * 30.0 + k * 10.0, 30.0)
+			ci.draw_circle(Vector2(12 - up * 0.5, -24 - up), 3.0 + up * 0.15, Color(1, 1, 1, 0.5 - up / 70.0))
+	else:
+		Gfx.panel(ci, Rect2(-21, -8, 42, 20), TOY_PAINT[tone], 5.0, 2.0, TOY_PAINT[tone].darkened(0.3))
+		ci.draw_circle(Vector2(-7, -12), 7.0, TOY_PAINT[(tone + 1) % 4])
+		ci.draw_rect(Rect2(3, -18, 12, 11), TOY_PAINT[(tone + 2) % 4])
+	for x: float in [-12.0, 12.0]:
+		ci.draw_circle(Vector2(x, 13), 6.0, Color(0.18, 0.14, 0.18))
+		ci.draw_circle(Vector2(x, 13), 2.0, Color(0.85, 0.85, 0.9))
+	_end(ci)
+
+
+static func yoyo(ci: CanvasItem, pos: Vector2, s: float = 1.0, roll: float = 0.0) -> void:
+	ci.draw_set_transform(pos, roll, Vector2(s, s))
+	ci.draw_circle(Vector2.ZERO, 22.0, Color(0.85, 0.2, 0.3))
+	ci.draw_circle(Vector2.ZERO, 16.0, Color(1.0, 0.4, 0.4))
+	for k in 3:
+		ci.draw_circle(Vector2.from_angle(k * TAU / 3.0) * 9.0, 3.5, Color(1.0, 0.9, 0.4))
+	ci.draw_circle(Vector2.ZERO, 3.0, Color(1, 1, 1))
+	_end(ci)
+
+
+static func balloon(ci: CanvasItem, pos: Vector2, r: float, tone: int) -> void:
+	var col := TOY_PAINT[tone]
+	ci.draw_line(pos + Vector2(0, r), pos + Vector2(5, r + 22.0), Color(1, 1, 1, 0.5), 1.5)
+	ci.draw_circle(pos, r, col)
+	ci.draw_colored_polygon(PackedVector2Array([pos + Vector2(-5, r + 5), pos + Vector2(5, r + 5), pos + Vector2(0, r - 3)]), col)
+	ci.draw_circle(pos + Vector2(-r * 0.35, -r * 0.4), r * 0.22, Color(1, 1, 1, 0.6))
+	for side: float in [-1.0, 1.0]:
+		ci.draw_circle(pos + Vector2(side * r * 0.3, 0), r * 0.1, Color(0.15, 0.1, 0.15))
+
+
+## Foguete apontando para baixo; `lit` acende o fogo.
+static func rocket(ci: CanvasItem, pos: Vector2, s: float, lit: bool, flash: bool, t: float = 0.0) -> void:
+	_begin(ci, pos, 1.0, s)
+	if lit:
+		var flame := 14.0 + sin(t * 40.0) * 5.0
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(-8, -18), Vector2(8, -18), Vector2(0, -18 - flame)]), Color(1.0, 0.75, 0.2))
+	for side: float in [-1.0, 1.0]:
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(side * 8, -4), Vector2(side * 18, -20), Vector2(side * 8, -18)]), Color(0.9, 0.3, 0.3))
+	Gfx.panel(ci, Rect2(-10, -20, 20, 30), Color(1, 1, 0.5) if flash else Color(1.0, 0.6, 0.2), 6.0)
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(-10, 8), Vector2(10, 8), Vector2(0, 24)]), Color(0.9, 0.3, 0.3))
+	ci.draw_circle(Vector2(0, -6), 5.0, Color(0.6, 0.9, 1.0))
+	_end(ci)
+
+
+static func sock_ghost(ci: CanvasItem, pos: Vector2, s: float, alpha: float, t: float = 0.0) -> void:
+	_begin(ci, pos, 1.0, s)
+	var body := Color(0.92, 0.94, 1.0, alpha)
+	var sway := sin(t * 4.0) * 4.0
+	Gfx.panel(ci, Rect2(-12, -22, 24, 32), body, 8.0)
+	Gfx.panel(ci, Rect2(-12 + sway, 4, 34, 18), body, 9.0)
+	ci.draw_rect(Rect2(-12, -18, 24, 5), Color(0.95, 0.4, 0.45, alpha))
+	ci.draw_rect(Rect2(-12, -10, 24, 4), Color(0.35, 0.65, 0.95, alpha))
+	for side: float in [-1.0, 1.0]:
+		ci.draw_circle(Vector2(side * 5.0, 0), 3.5, Color(0.12, 0.1, 0.2, alpha))
+	_end(ci)
+
+
+static func frog(ci: CanvasItem, pos: Vector2, s: float = 1.0, jumping: bool = false) -> void:
+	_begin(ci, pos, 1.0, s)
+	var green := Color(0.4, 0.8, 0.32)
+	var dark := green.darkened(0.3)
+	for side: float in [-1.0, 1.0]:
+		var foot := Vector2(side * (24.0 if jumping else 18.0), 20.0 if jumping else 10.0)
+		ci.draw_line(Vector2(side * 10, 4), foot, dark, 7.0, true)
+		ci.draw_circle(foot, 5.0, dark)
+		ci.draw_circle(Vector2(side * 9, -12), 8.0, green)
+		ci.draw_circle(Vector2(side * 9, -13), 4.0, Color(1, 1, 1))
+		ci.draw_circle(Vector2(side * 9, -13), 2.0, Color(0.1, 0.1, 0.1))
+	ci.draw_circle(Vector2.ZERO, 16.0, green)
+	ci.draw_arc(Vector2(0, -1), 9.0, 0.3, PI - 0.3, 10, Color(0.15, 0.3, 0.1), 2.5)
+	# chave de corda nas costas
+	ci.draw_arc(Vector2(17, -2), 5.0, 0.0, TAU, 10, Color(1.0, 0.85, 0.3), 3.0)
+	_end(ci)
+
+
+## O segundo chefe: um robô grande de lata.
+static func giant_robot(ci: CanvasItem, pos: Vector2, s: float = 1.0, t: float = 0.0, flash: bool = false) -> void:
+	_begin(ci, pos, 1.0, s)
+	var metal := Color(1, 1, 1) if flash else Color(0.55, 0.6, 0.78)
+	var edge := Color(0.3, 0.33, 0.52)
+	var swing := sin(t * 3.0) * 8.0
+	for side: float in [-1.0, 1.0]:
+		ci.draw_line(Vector2(side * 46, 6), Vector2(side * 72, 30 + swing * side), edge, 12.0, true)
+		ci.draw_circle(Vector2(side * 72, 30 + swing * side), 13.0, Color(0.9, 0.35, 0.35))
+	Gfx.panel(ci, Rect2(-48, -6, 96, 66), metal, 10.0, 4.0, edge, 8.0)
+	Gfx.panel(ci, Rect2(-34, -56, 68, 48), metal, 12.0, 4.0, edge)
+	ci.draw_line(Vector2(0, -56), Vector2(0, -68), edge, 4.0)
+	ci.draw_circle(Vector2(0, -70), 7.0, Color(1.0, 0.3, 0.3) if int(t * 4.0) % 2 == 0 else Color(1.0, 0.85, 0.3))
+	for side: float in [-1.0, 1.0]:
+		ci.draw_circle(Vector2(side * 15, -36), 9.0, Color(1.0, 0.85, 0.3))
+		ci.draw_circle(Vector2(side * 15, -36), 4.0, Color(0.8, 0.15, 0.15))
+		ci.draw_line(Vector2(side * 5, -50), Vector2(side * 27, -46), edge, 4.0)
+	for k in 5:
+		ci.draw_rect(Rect2(-22 + k * 10, -22, 6, 9), edge)
+	gear_shape(ci, Vector2(0, 26), 20.0, t * 2.0)
+	_end(ci)
+
+
+## Engrenagem solta (tiro do Robô Gigante).
+static func gear(ci: CanvasItem, pos: Vector2, r: float, roll: float) -> void:
+	Gfx.glow(ci, pos, r * 1.8, Color(1.0, 0.5, 0.2, 0.4), 4)
+	gear_shape(ci, pos, r, roll)
+
+
+static func gear_shape(ci: CanvasItem, pos: Vector2, r: float, roll: float) -> void:
+	var metal := Color(0.88, 0.75, 0.35)
+	for k in 8:
+		var d := Vector2.from_angle(roll + k * TAU / 8.0)
+		ci.draw_line(pos + d * r * 0.6, pos + d * r, metal, r * 0.35)
+	ci.draw_circle(pos, r * 0.72, metal)
+	ci.draw_circle(pos, r * 0.28, Color(0.3, 0.33, 0.52))
