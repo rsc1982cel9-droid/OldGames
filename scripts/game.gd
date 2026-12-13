@@ -43,6 +43,13 @@ var games: Array[Dictionary] = [
 		"scene": "res://games/entrega_expressa/entrega_expressa.tscn",
 		"color": Color(1.0, 0.5, 0.2),
 	},
+	{
+		"id": "tesouro",
+		"title": "Caça ao Tesouro da Vovó",
+		"desc": "Atravesse a floresta, junte o mapa e ache o baú antes do pôr do sol!",
+		"scene": "res://games/tesouro_vovo/tesouro_vovo.tscn",
+		"color": Color(0.45, 0.85, 0.4),
+	},
 ]
 
 var touch_mode: bool = false
@@ -196,6 +203,12 @@ func sfx(kind: String) -> void:
 			_tones([[900.0, 900.0, 0.03, 2], [240.0, 90.0, 0.09, 1]], 0.25)
 		"skid":
 			_tones([[0.0, 0.0, 0.28, 2], [700.0, 420.0, 0.12, 0]], 0.14)
+		"splash":
+			_tones([[0.0, 0.0, 0.3, 2], [320.0, 90.0, 0.16, 0]], 0.18)
+		"swing":
+			_tones([[220.0, 560.0, 0.22, 0]], 0.18)
+		"monkey":
+			_tones([[600.0, 950.0, 0.07, 1], [0.0, 0.0, 0.05, 0], [650.0, 1000.0, 0.08, 1]], 0.08)
 		"bark":
 			# "au-au": dois latidos curtos com uma pausa
 			_tones([[620.0, 260.0, 0.08, 1], [0.0, 0.0, 0.06, 0], [560.0, 240.0, 0.09, 1]])

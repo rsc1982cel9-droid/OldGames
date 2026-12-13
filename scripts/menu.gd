@@ -1,11 +1,13 @@
 extends Node2D
-## Menu principal: um cartão por jogo com recorde de cada um.
+## Menu principal: um cartão por jogo (três por fileira) com o recorde de cada um.
 
-const CARD_SIZE := Vector2(234, 440)
-const CARD_GAP := 14.0
-## Escala dos desenhos dos cartões (foram pensados para uma área de 328 px de largura).
-const ART_K := (CARD_SIZE.x - 24.0) / 270.0
-const CARD_TOP := 190.0
+const COLS := 3
+const CARD_SIZE := Vector2(400, 222)
+const CARD_GAP := Vector2(16, 18)
+const CARD_TOP := 180.0
+const ART_WIDTH := 154.0
+## Escala dos desenhos dos cartões (foram pensados para uma área de uns 270 px de largura).
+const ART_K := 0.55
 
 var _selected: int = 0
 var _time: float = 0.0
@@ -21,9 +23,10 @@ func _process(delta: float) -> void:
 
 
 func _card_rect(i: int) -> Rect2:
-	var total := Game.games.size() * CARD_SIZE.x + (Game.games.size() - 1) * CARD_GAP
+	var total := COLS * CARD_SIZE.x + (COLS - 1) * CARD_GAP.x
 	var x0 := (1280.0 - total) * 0.5
-	return Rect2(x0 + i * (CARD_SIZE.x + CARD_GAP), CARD_TOP, CARD_SIZE.x, CARD_SIZE.y)
+	var cell := Vector2(i % COLS, i / COLS)
+	return Rect2(Vector2(x0, CARD_TOP) + cell * (CARD_SIZE + CARD_GAP), CARD_SIZE)
 
 
 func _input(event: InputEvent) -> void:
@@ -34,9 +37,13 @@ func _input(event: InputEvent) -> void:
 			_selected = (_selected + n - 1) % n
 		elif key in [KEY_RIGHT, KEY_D]:
 			_selected = (_selected + 1) % n
+		elif key in [KEY_UP, KEY_W] and _selected - COLS >= 0:
+			_selected -= COLS
+		elif key in [KEY_DOWN, KEY_S] and _selected + COLS < n:
+			_selected += COLS
 		elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 			Game.play(_selected)
-		elif key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5] and key - KEY_1 < n:
+		elif key >= KEY_1 and key <= KEY_9 and key - KEY_1 < n:
 			Game.play(key - KEY_1)
 	elif event is InputEventMouseMotion:
 		for i in n:
@@ -52,12 +59,12 @@ func _input(event: InputEvent) -> void:
 func _draw() -> void:
 	Gfx.vgrad(self, Rect2(0, 0, 1280, 720), Color(0.12, 0.10, 0.26), Color(0.03, 0.03, 0.10))
 	_draw_bubbles()
-	Gfx.text(self, "OLDGAMES", Vector2(640, 108), 72, Color(1, 0.95, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 10)
-	Gfx.text(self, "clássicos reinventados", Vector2(640, 148), 24, Color(0.75, 0.8, 1.0))
+	Gfx.text(self, "OLDGAMES", Vector2(640, 104), 72, Color(1, 0.95, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 10)
+	Gfx.text(self, "clássicos reinventados", Vector2(640, 144), 24, Color(0.75, 0.8, 1.0))
 	for i in Game.games.size():
 		_draw_card(i)
-	var hint := "Toque num jogo para começar" if Game.touch_mode else "← →  escolher     Enter  jogar     Esc  voltar ao menu"
-	Gfx.text(self, hint, Vector2(640, 680), 20, Color(1, 1, 1, 0.6))
+	var hint := "Toque num jogo para começar" if Game.touch_mode else "← → ↑ ↓  escolher     Enter  jogar     Esc  voltar ao menu"
+	Gfx.text(self, hint, Vector2(640, 684), 20, Color(1, 1, 1, 0.6))
 	var ver := str(ProjectSettings.get_setting("application/config/version", ""))
 	if ver != "":
 		Gfx.text(self, "v" + ver, Vector2(1260, 708), 16, Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_RIGHT)
@@ -79,19 +86,23 @@ func _draw_card(i: int) -> void:
 	var sel := i == _selected
 	var r := _card_rect(i)
 	if sel:
-		r.position.y -= 12.0 + sin(_time * 4.0) * 3.0
-		Gfx.glow(self, r.get_center(), 330.0, Color(col.r, col.g, col.b, 0.22), 6)
-	Gfx.panel(self, r, Color(0.14, 0.13, 0.28), 28.0, 3.0, col if sel else Color(col.r, col.g, col.b, 0.4), 26.0)
-	var art := Rect2(r.position + Vector2(12, 16), Vector2(CARD_SIZE.x - 24.0, 190))
-	Gfx.panel(self, art, col.darkened(0.35), 20.0)
-	Gfx.vgrad(self, Rect2(art.position + Vector2(8, 8), Vector2(art.size.x - 16.0, 90)), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.0))
+		r.position.y -= 5.0 + sin(_time * 4.0) * 2.0
+		Gfx.glow(self, r.get_center(), 250.0, Color(col.r, col.g, col.b, 0.22), 6)
+	Gfx.panel(self, r, Color(0.14, 0.13, 0.28), 22.0, 3.0, col if sel else Color(col.r, col.g, col.b, 0.4), 18.0)
+	var art := Rect2(r.position + Vector2(10, 10), Vector2(ART_WIDTH, CARD_SIZE.y - 20.0))
+	Gfx.panel(self, art, col.darkened(0.35), 16.0)
+	Gfx.vgrad(self, Rect2(art.position + Vector2(8, 8), Vector2(art.size.x - 16.0, 80)), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.0))
 	_draw_icon(str(g["id"]), art)
-	Gfx.text(self, str(g["title"]), r.position + Vector2(CARD_SIZE.x * 0.5, 248), 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 5)
-	Gfx.paragraph(self, str(g["desc"]), r.position + Vector2(14, 282), CARD_SIZE.x - 28.0, 16, Color(1, 1, 1, 0.78))
-	Gfx.text(self, "Recorde: %d" % Game.get_best(str(g["id"])), r.position + Vector2(CARD_SIZE.x * 0.5, 376), 22, Color(1, 0.9, 0.5))
-	var pill := Rect2(r.position + Vector2(CARD_SIZE.x * 0.5 - 90.0, 388), Vector2(180, 40))
-	Gfx.panel(self, pill, col if sel else Color(col.r, col.g, col.b, 0.5), 20.0)
-	Gfx.text(self, "JOGAR", pill.position + Vector2(90, 28), 22, Color(0.1, 0.08, 0.18))
+	var left := art.end.x + 12.0
+	var width := r.end.x - left - 12.0
+	var mid := left + width * 0.5
+	var title := str(g["title"])
+	Gfx.text(self, title, Vector2(mid, r.position.y + 36), 16 if title.length() > 21 else 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 5)
+	Gfx.paragraph(self, str(g["desc"]), Vector2(left, r.position.y + 64), width, 15, Color(1, 1, 1, 0.78))
+	Gfx.text(self, "Recorde: %d" % Game.get_best(str(g["id"])), Vector2(mid, r.position.y + 160), 18, Color(1, 0.9, 0.5))
+	var pill := Rect2(mid - 70.0, r.position.y + 172, 140, 36)
+	Gfx.panel(self, pill, col if sel else Color(col.r, col.g, col.b, 0.5), 18.0)
+	Gfx.text(self, "JOGAR", pill.position + Vector2(70, 25), 20, Color(0.1, 0.08, 0.18))
 
 
 func _draw_icon(id: String, art: Rect2) -> void:
@@ -153,4 +164,21 @@ func _draw_icon(id: String, art: Rect2) -> void:
 			draw_circle(c + Vector2(0, -70), 24.0, Color(0.95, 0.95, 0.98))
 			Gfx.panel(self, Rect2(c + Vector2(-36, -40), Vector2(72, 52)), Color(0.86, 0.14, 0.14), 8.0, 3.0, Color(0.55, 0.06, 0.06))
 			draw_circle(c + Vector2(0, -14), 16.0, Color(1.0, 0.82, 0.35))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"tesouro":
+			draw_rect(Rect2(art.position.x + 8, art.end.y - 46, art.size.x - 16, 38), Color(0.3, 0.2, 0.1, 0.6))
+			draw_set_transform(c * (1.0 - k), 0.0, Vector2(k, k))
+			# cipó, baú e a menina
+			var sway := sin(_time * 2.0) * 24.0
+			draw_line(c + Vector2(0, -170), c + Vector2(sway, -60), Color(0.3, 0.55, 0.2), 7.0)
+			Gfx.panel(self, Rect2(c + Vector2(20, 30), Vector2(100, 56)), Color(0.6, 0.35, 0.16), 8.0, 4.0, Color(0.95, 0.75, 0.25))
+			Gfx.panel(self, Rect2(c + Vector2(16, 6), Vector2(108, 30)), Color(0.7, 0.42, 0.2), 12.0, 4.0, Color(0.95, 0.75, 0.25))
+			var p := c + Vector2(-62, 40)
+			for side in [-1.0, 1.0]:
+				draw_line(p + Vector2(side * 10, 0), p + Vector2(side * 10, 46), Color(0.98, 0.76, 0.58), 11.0)
+			Gfx.panel(self, Rect2(p + Vector2(-34, -44), Vector2(30, 40)), Color(0.85, 0.3, 0.25), 10.0)
+			Gfx.panel(self, Rect2(p + Vector2(-18, -48), Vector2(36, 54)), Color(0.98, 0.82, 0.25), 10.0)
+			draw_circle(p + Vector2(0, -68), 23.0, Color(0.35, 0.18, 0.1))
+			draw_circle(p + Vector2(5, -64), 19.0, Color(0.98, 0.76, 0.58))
+			draw_circle(p + Vector2(12, -67), 3.5, Color(0.15, 0.1, 0.08))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
