@@ -1,5 +1,5 @@
 extends Minigame
-## Robô Faxineiro — as visitas estão chegando e o robô Bolota precisa aspirar o tapete redondo,
+## Robô Faxineiro — as visitas estão chegando e o robô Bolota precisa aspirar o tapete da sala,
 ## desviando do cachorro Biscoito, que corre no sentido contrário querendo brincar.
 ##
 ## O tapete tem quatro voltas. Só dá para trocar de volta nas quatro passagens (cima, baixo,
@@ -10,10 +10,11 @@ enum State { READY, PLAY, DEAD, WON }
 
 const CENTER := Vector2(640, 388)
 const LANES := 4
-## Raios da volta mais interna e distância entre voltas (0 = dentro, 3 = fora).
-const RADIUS0 := Vector2(170, 106)
-const RADIUS_STEP := Vector2(92, 58)
-const GAP_HALF := 0.17
+## Meio tamanho da volta mais interna e distância entre voltas (0 = dentro, 3 = fora).
+const HALF0 := Vector2(170, 106)
+const HALF_STEP := Vector2(92, 58)
+## Meia largura de cada passagem, em pixels.
+const GAP_HALF := 46.0
 const ACTIONS: Array[String] = ["left", "right", "up", "down"]
 ## Direção de cada ação, para saber se aponta para fora ou para dentro na passagem.
 const DIRS: Array[Vector2] = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
@@ -25,7 +26,8 @@ const HIT_DIST := 34.0
 const DUST_SPACING := 48.0
 
 
-## Quem anda pelo tapete. `lane` é a volta atual (fracionária durante a troca).
+## Quem anda pelo tapete. `angle` é a posição na volta: cada quarto de TAU vai do meio de um lado
+## ao meio do seguinte (0 = direita, depois baixo, esquerda e cima). `lane` é a volta atual (fracionária durante a troca).
 class Runner:
 	var angle: float = 0.0
 	var lane: float = 3.0
@@ -97,25 +99,38 @@ func start_life() -> void:
 
 # -------------------------------------------------------------------- tapete
 
-func _radius(lane: float) -> Vector2:
-	return RADIUS0 + RADIUS_STEP * lane
+func _half(lane: float) -> Vector2:
+	return HALF0 + HALF_STEP * lane
+
+
+## Trecho reto em que `angle` está: [início, fim, fração já percorrida].
+func _leg(lane: float, angle: float) -> Array:
+	var h := _half(lane)
+	var d := fposmod(angle / (PI * 0.5), 4.0)
+	var q := int(d) % 4
+	var mids: Array[Vector2] = [Vector2(h.x, 0), Vector2(0, h.y), Vector2(-h.x, 0), Vector2(0, -h.y)]
+	var corners: Array[Vector2] = [Vector2(h.x, h.y), Vector2(-h.x, h.y), Vector2(-h.x, -h.y), Vector2(h.x, -h.y)]
+	var s := (d - floorf(d)) * (h.x + h.y)
+	var first := h.y if q % 2 == 0 else h.x
+	if s < first:
+		return [mids[q], corners[q], s / first]
+	return [corners[q], mids[(q + 1) % 4], (s - first) / (h.x + h.y - first)]
 
 
 func _at(lane: float, angle: float) -> Vector2:
-	return CENTER + Vector2(cos(angle), sin(angle)) * _radius(lane)
+	var leg := _leg(lane, angle)
+	return CENTER + Vector2(leg[0]).lerp(leg[1], leg[2])
 
 
 func _perimeter(lane: float) -> float:
-	var r := _radius(lane)
-	return PI * (3.0 * (r.x + r.y) - sqrt((3.0 * r.x + r.y) * (r.x + 3.0 * r.y)))
+	var h := _half(lane)
+	return 4.0 * (h.x + h.y)
 
 
 ## Avança `dist` pixels ao longo da volta. Devolve a passagem cruzada (0 a 3) ou -1.
 func _advance(r: Runner, dist: float) -> int:
-	var radius := _radius(r.lane)
-	var slope := Vector2(sin(r.angle) * radius.x, cos(r.angle) * radius.y).length()
 	var before := r.angle
-	var after := before + r.spin * dist / slope
+	var after := before + r.spin * dist * TAU / _perimeter(r.lane)
 	r.angle = fposmod(after, TAU)
 	r.lane = move_toward(r.lane, float(r.goal), LANE_SPEED * dist / ROBOT_SPEED)
 	var qa := floori(before / (PI * 0.5))
@@ -310,37 +325,46 @@ func _draw_floor() -> void:
 	draw_circle(pot, 24.0, Color(0.3, 0.18, 0.1))
 
 
-func _ellipse(radius: Vector2, from: float = 0.0, to: float = TAU) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	var n := maxi(4, int(96.0 * (to - from) / TAU))
-	for i in n + 1:
-		var a := lerpf(from, to, float(i) / n)
-		pts.append(CENTER + Vector2(cos(a), sin(a)) * radius)
-	return pts
+func _rug_rect(half: Vector2) -> Rect2:
+	return Rect2(CENTER - half, half * 2.0)
 
 
 ## Tapete trançado: uma faixa por volta e cordões entre elas, abertos nas quatro passagens.
 func _draw_rug() -> void:
-	var outer := _radius(LANES - 0.45)
-	draw_colored_polygon(_ellipse(outer + Vector2(8, 8)), Color(0, 0, 0, 0.25))
-	draw_colored_polygon(_ellipse(outer), Color(0.93, 0.85, 0.68))
+	var outer := _rug_rect(_half(LANES - 0.45))
+	var cream := Color(0.93, 0.85, 0.68)
+	var wine := Color(0.55, 0.2, 0.28)
+	# franjas nas pontas
+	for i in 39:
+		var y := outer.position.y + 8.0 + i * (outer.size.y - 16.0) / 38.0
+		draw_line(Vector2(outer.position.x - 14.0, y), Vector2(outer.position.x, y), cream, 4.0)
+		draw_line(Vector2(outer.end.x, y), Vector2(outer.end.x + 14.0, y), cream, 4.0)
+	draw_rect(Rect2(outer.position + Vector2(6, 10), outer.size), Color(0, 0, 0, 0.25))
+	draw_rect(outer, cream)
 	var tones: Array[Color] = [Color(0.72, 0.86, 0.8), Color(0.95, 0.76, 0.66), Color(0.76, 0.82, 0.93), Color(0.96, 0.86, 0.58)]
 	for lane in range(LANES - 1, -1, -1):
-		draw_colored_polygon(_ellipse(_radius(lane + 0.47)), tones[lane])
-	draw_colored_polygon(_ellipse(_radius(-0.5)), Color(0.66, 0.24, 0.3))
+		draw_rect(_rug_rect(_half(lane + 0.47)), tones[lane])
+	draw_rect(_rug_rect(_half(-0.5)), Color(0.66, 0.24, 0.3))
 	for i in range(0, LANES - 1):
-		for q in 4:
-			var cord := _ellipse(_radius(i + 0.5), q * PI * 0.5 + GAP_HALF, (q + 1) * PI * 0.5 - GAP_HALF)
-			draw_polyline(cord, Color(0.55, 0.2, 0.28), 8.0, true)
-	draw_polyline(_ellipse(_radius(-0.5)), Color(0.93, 0.85, 0.68), 6.0, true)
-	draw_polyline(_ellipse(outer), Color(0.55, 0.2, 0.28), 8.0, true)
+		var h := _half(i + 0.5)
+		for sx: float in [-1.0, 1.0]:
+			for sy: float in [-1.0, 1.0]:
+				var cord := PackedVector2Array([
+					CENTER + Vector2(sx * h.x, sy * GAP_HALF),
+					CENTER + Vector2(sx * h.x, sy * h.y),
+					CENTER + Vector2(sx * GAP_HALF, sy * h.y),
+				])
+				draw_polyline(cord, wine, 8.0)
+				draw_circle(cord[1], 4.0, wine)
+	draw_rect(_rug_rect(_half(-0.5)), cream, false, 6.0)
+	draw_rect(outer, wine, false, 8.0)
 	Gfx.text(self, "LAR DOCE LAR", CENTER + Vector2(0, 8), 26, Color(0.98, 0.9, 0.72))
 
 
 ## Direção para onde o personagem está indo na tela.
 func _heading(r: Runner) -> Vector2:
-	var radius := _radius(r.lane)
-	return (Vector2(-sin(r.angle) * radius.x, cos(r.angle) * radius.y) * r.spin).normalized()
+	var leg := _leg(r.lane, r.angle)
+	return (Vector2(leg[1]) - Vector2(leg[0])).normalized() * r.spin
 
 
 func _draw_robot() -> void:

@@ -186,19 +186,18 @@ func _draw_icon(id: String, art: Rect2) -> void:
 			draw_circle(p + Vector2(12, -67), 3.5, Color(0.15, 0.1, 0.08))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		"robo":
-			# tapete redondo, o robô Bolota e o cachorro Biscoito
-			draw_set_transform(c, 0.0, Vector2(1.0, 0.62) * k)
-			draw_circle(Vector2.ZERO, 118.0, Color(0.93, 0.85, 0.68))
-			draw_arc(Vector2.ZERO, 92.0, 0.0, TAU, 48, Color(0.55, 0.2, 0.28), 9.0)
-			draw_circle(Vector2.ZERO, 46.0, Color(0.66, 0.24, 0.3))
+			# tapete quadrado, o robô Bolota e o cachorro Biscoito
 			draw_set_transform(c, 0.0, Vector2(k, k))
+			draw_rect(Rect2(-118, -74, 236, 148), Color(0.93, 0.85, 0.68))
+			draw_rect(Rect2(-90, -55, 180, 110), Color(0.55, 0.2, 0.28), false, 9.0)
+			draw_rect(Rect2(-46, -28, 92, 56), Color(0.66, 0.24, 0.3))
 			var a := _time * 1.6
-			var bot := Vector2(cos(-a) * 90.0, sin(-a) * 55.0)
+			var bot := Vector2(clampf(cos(-a) * 1.4, -1.0, 1.0) * 90.0, clampf(sin(-a) * 1.4, -1.0, 1.0) * 55.0)
 			draw_circle(bot, 24.0, Color(0.16, 0.55, 0.52))
 			draw_circle(bot, 18.0, Color(0.3, 0.9, 0.8))
 			for side in [-1.0, 1.0]:
 				draw_circle(bot + Vector2(side * 7.0, -3.0), 4.0, Color(0.08, 0.1, 0.18))
-			var pup := Vector2(cos(a + PI) * 90.0, sin(a + PI) * 55.0)
+			var pup := Vector2(clampf(cos(a + PI) * 1.4, -1.0, 1.0) * 90.0, clampf(sin(a + PI) * 1.4, -1.0, 1.0) * 55.0)
 			for side in [-1.0, 1.0]:
 				draw_circle(pup + Vector2(side * 19.0, -4.0), 11.0, Color(0.4, 0.23, 0.12))
 			draw_circle(pup, 21.0, Color(0.72, 0.46, 0.22))

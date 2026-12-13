@@ -2,15 +2,27 @@ extends Minigame
 ## Invasão dos Brinquedos — inspirado em Megamania.
 ## À noite, os brinquedos do quarto ganharam vida! Defenda-se com seu lança-bolinhas,
 ## elimine cada onda e não deixe as pilhas acabarem.
+##
+## São oito fases, a última contra a Caixa Surpresa. Depois dela o ciclo recomeça mais rápido.
 
-enum Pat { STREAM, MARCH, ZIGZAG, RAIN }
+enum Pat { STREAM, MARCH, ZIGZAG, RAIN, TOPS, PLANES, BOUNCE, BOSS }
 
 const PLAYER_Y := 650.0
 const PLAYER_SPEED := 440.0
 const BALL_SPEED := 720.0
-const MAX_BALLS := 2
-const FIRE_CD := 0.2
-const WAVE_NAMES: Array[String] = ["Patinhos de borracha", "Robôs marchando", "Carrinhos malucos", "Chuva de ursinhos"]
+const MAX_BALLS := 4
+const FIRE_CD := 0.17
+const WAVE_NAMES: Array[String] = [
+	"Patinhos de borracha", "Robôs marchando", "Carrinhos malucos", "Chuva de ursinhos",
+	"Piões rodopiantes", "Aviõezinhos de papel", "Bolas pula-pula", "A Caixa Surpresa",
+]
+## Uma cor por tipo de brinquedo, para os estilhaços.
+const TOY_COLORS: Array[Color] = [
+	Color(1.0, 0.85, 0.2), Color(0.5, 0.7, 1.0), Color(1.0, 0.4, 0.4), Color(0.8, 0.55, 0.35),
+	Color(0.4, 0.9, 0.6), Color(0.95, 0.97, 1.0), Color(1.0, 0.55, 0.8), Color(0.7, 0.45, 0.95),
+]
+const BOUNCE_FLOOR := 655.0
+const BOUNCE_GRAVITY := 420.0
 const BALL_COLORS: Array[Color] = [Color(1.0, 0.85, 0.3), Color(0.5, 0.9, 1.0), Color(1.0, 0.55, 0.7)]
 
 var wave: int = 0
@@ -29,6 +41,10 @@ var march_x: float = 250.0
 var march_y: float = 110.0
 var march_dir: float = 1.0
 var shot_color: int = 0
+## Tempo desde o começo da fase (piões) e até o próximo mergulho ou brinquedo lançado.
+var wave_t: float = 0.0
+var spawn_t: float = 0.0
+var boss_max: int = 1
 
 
 func configure() -> void:
@@ -44,37 +60,64 @@ func setup() -> void:
 
 func start_wave() -> void:
 	wave += 1
-	pat = (wave - 1) % 4
-	wave_spd = 1.0 + 0.1 * floorf((wave - 1) / 4.0)
+	var count := WAVE_NAMES.size()
+	pat = (wave - 1) % count
+	var cycle := (wave - 1) / count
+	wave_spd = 1.0 + 0.07 * pat / count + 0.18 * cycle
+	wave_t = 0.0
+	spawn_t = 1.5
 	energy = 100.0
 	enemies.clear()
 	balls.clear()
 	clear_t = 0.0
 	match pat:
 		Pat.STREAM:
-			for i in 12:
-				enemies.append({"kind": 0, "x": -60.0 - i * 85.0, "y": 150.0, "base": 150.0, "pts": 30})
+			for i in 24:
+				var base := 130.0 if i % 2 == 0 else 260.0
+				enemies.append({"kind": 0, "x": -60.0 - i * 70.0, "y": base, "base": base, "pts": 30})
 		Pat.MARCH:
 			march_x = 250.0
 			march_y = 110.0
 			march_dir = 1.0
-			for r in 3:
-				for c in 5:
-					enemies.append({"kind": 1, "gx": c * 110.0, "gy": r * 80.0, "x": 0.0, "y": 0.0, "pts": 20})
+			for r in 4:
+				for c in 8:
+					enemies.append({"kind": 1, "gx": c * 90.0, "gy": r * 64.0, "x": march_x + c * 90.0, "y": march_y + r * 64.0, "pts": 20})
 		Pat.ZIGZAG:
-			for i in 10:
+			for i in 18:
 				var d := 1.0 if randf() < 0.5 else -1.0
 				enemies.append({
-					"kind": 2, "x": randf_range(60.0, 1220.0), "y": randf_range(100.0, 300.0),
-					"vx": d * randf_range(120.0, 220.0), "vy": randf_range(25.0, 45.0), "pts": 40,
+					"kind": 2, "x": randf_range(60.0, 1220.0), "y": randf_range(90.0, 330.0),
+					"vx": d * randf_range(110.0, 210.0), "vy": randf_range(20.0, 40.0), "pts": 40,
 				})
 		Pat.RAIN:
-			for i in 12:
+			for i in 24:
 				enemies.append({
-					"kind": 3, "x": 60.0 + i * 100.0, "y": -randf() * 500.0 - 40.0,
-					"vy": randf_range(70.0, 140.0), "ph": randf() * TAU, "pts": 30,
+					"kind": 3, "x": 50.0 + i * 51.0, "y": -randf() * 900.0 - 40.0,
+					"vy": randf_range(70.0, 130.0), "ph": randf() * TAU, "pts": 30,
 				})
-	popup("Onda %d" % wave, Vector2(640, 300), Color(1, 0.95, 0.7))
+		Pat.TOPS:
+			# duas rodas de piões girando em sentidos contrários
+			for i in 8:
+				enemies.append({"kind": 4, "radius": 85.0, "ph": i * TAU / 8.0, "turn": 1.0, "x": -100.0, "y": -100.0, "pts": 40})
+			for i in 14:
+				enemies.append({"kind": 4, "radius": 170.0, "ph": i * TAU / 14.0, "turn": -0.6, "x": -100.0, "y": -100.0, "pts": 30})
+			_update_enemies(0.0)
+		Pat.PLANES:
+			for r in 3:
+				for c in 7:
+					var home := Vector2(280.0 + c * 120.0, 110.0 + r * 62.0)
+					enemies.append({"kind": 5, "hx": home.x, "hy": home.y, "x": home.x, "y": home.y, "dive": false, "vx": 0.0, "pts": 50})
+		Pat.BOUNCE:
+			for i in 14:
+				var d := 1.0 if i % 2 == 0 else -1.0
+				enemies.append({
+					"kind": 6, "x": 70.0 + i * 87.0, "y": randf_range(90.0, 260.0),
+					"vx": d * randf_range(60.0, 130.0), "vy": 0.0, "pts": 40,
+				})
+		Pat.BOSS:
+			boss_max = 30 + 12 * cycle
+			enemies.append({"kind": 7, "x": 640.0, "y": 195.0, "vx": 150.0, "hp": boss_max, "r": 62.0, "pts": 1000, "flash": 0.0})
+	popup("Fase %d" % wave, Vector2(640, 300), Color(1, 0.95, 0.7))
 	popup(WAVE_NAMES[pat], Vector2(640, 340), accent.lightened(0.3))
 
 
@@ -87,7 +130,7 @@ func tick(delta: float) -> void:
 	_update_balls(delta)
 	if dead_t > 0.0:
 		dead_t -= delta
-		info_text = "Onda %d  •  %s" % [wave, WAVE_NAMES[pat]]
+		info_text = "Fase %d  •  %s" % [wave, WAVE_NAMES[pat]]
 		return
 	if clear_t > 0.0:
 		clear_t -= delta
@@ -95,11 +138,11 @@ func tick(delta: float) -> void:
 			start_wave()
 		return
 	_update_player(delta)
-	energy -= (1.4 + 0.06 * wave) * delta
+	energy -= minf(1.8, 1.0 + 0.04 * wave) * delta
 	if energy <= 0.0:
 		_lose_life("Acabaram as pilhas!")
 	_check_player_hit()
-	info_text = "Onda %d  •  %s" % [wave, WAVE_NAMES[pat]]
+	info_text = "Fase %d  •  %s" % [wave, WAVE_NAMES[pat]]
 
 
 func _update_player(delta: float) -> void:
@@ -112,6 +155,7 @@ func _update_player(delta: float) -> void:
 
 
 func _update_enemies(delta: float) -> void:
+	wave_t += delta
 	match pat:
 		Pat.STREAM:
 			for e in enemies:
@@ -122,10 +166,10 @@ func _update_enemies(delta: float) -> void:
 				e["y"] = float(e["base"]) + 60.0 * sin(float(e["x"]) * 0.012)
 		Pat.MARCH:
 			march_x += march_dir * 70.0 * wave_spd * delta
-			if march_x > 790.0 or march_x < 40.0:
+			if march_x > 610.0 or march_x < 40.0:
 				march_dir = -march_dir
-				march_x = clampf(march_x, 40.0, 790.0)
-				march_y = minf(march_y + 28.0, 430.0)
+				march_x = clampf(march_x, 40.0, 610.0)
+				march_y = minf(march_y + 26.0, 398.0)
 			for e in enemies:
 				e["x"] = march_x + float(e["gx"])
 				e["y"] = march_y + float(e["gy"]) + sin(time * 3.0 + float(e["gx"])) * 4.0
@@ -145,6 +189,86 @@ func _update_enemies(delta: float) -> void:
 				if float(e["y"]) > 700.0:
 					e["y"] = -40.0
 					e["x"] = randf_range(60.0, 1220.0)
+		Pat.TOPS:
+			var mid := Vector2(640.0 + sin(wave_t * 0.45 * wave_spd) * 300.0, minf(250.0 + wave_t * 5.0 * wave_spd, 420.0))
+			for e in enemies:
+				var a := float(e["ph"]) + wave_t * 1.3 * wave_spd * float(e["turn"])
+				var p := mid + Vector2(cos(a), sin(a)) * float(e["radius"])
+				e["x"] = p.x
+				e["y"] = p.y
+		Pat.PLANES:
+			_update_planes(delta)
+		Pat.BOUNCE:
+			for e in enemies:
+				e["x"] = float(e["x"]) + float(e["vx"]) * wave_spd * delta
+				if float(e["x"]) < 40.0 or float(e["x"]) > 1240.0:
+					e["vx"] = -float(e["vx"])
+					e["x"] = clampf(float(e["x"]), 40.0, 1240.0)
+				e["vy"] = float(e["vy"]) + BOUNCE_GRAVITY * delta
+				e["y"] = float(e["y"]) + float(e["vy"]) * delta
+				if float(e["y"]) > BOUNCE_FLOOR:
+					e["y"] = BOUNCE_FLOOR
+					e["vy"] = -randf_range(540.0, 650.0)
+		Pat.BOSS:
+			_update_boss(delta)
+
+
+## Os aviõezinhos esperam em formação e, de tempos em tempos, um mergulha em direção ao jogador.
+func _update_planes(delta: float) -> void:
+	var sway := sin(wave_t * 0.9) * 150.0
+	spawn_t -= delta
+	if spawn_t <= 0.0:
+		spawn_t = 1.1 / wave_spd
+		var waiting := enemies.filter(func(e: Dictionary) -> bool: return not e["dive"])
+		if not waiting.is_empty() and dead_t <= 0.0:
+			var diver: Dictionary = waiting.pick_random()
+			diver["dive"] = true
+			diver["vx"] = clampf((px - float(diver["x"])) / 1.4, -300.0, 300.0)
+	for e in enemies:
+		if e["dive"]:
+			e["x"] = float(e["x"]) + float(e["vx"]) * delta
+			e["y"] = float(e["y"]) + 320.0 * wave_spd * delta
+			if float(e["y"]) > 730.0:
+				e["dive"] = false
+				e["y"] = -40.0
+		else:
+			# quem voltou de um mergulho desce do teto até o seu lugar
+			e["x"] = move_toward(float(e["x"]), float(e["hx"]) + sway, 420.0 * delta)
+			e["y"] = move_toward(float(e["y"]), float(e["hy"]), 260.0 * delta)
+
+
+## A Caixa Surpresa anda de um lado ao outro lançando brinquedos.
+func _update_boss(delta: float) -> void:
+	spawn_t -= delta
+	var launch := spawn_t <= 0.0 and dead_t <= 0.0
+	if launch:
+		spawn_t = 1.3 / wave_spd
+	for i in range(enemies.size() - 1, -1, -1):
+		var e := enemies[i]
+		if int(e["kind"]) == 7:
+			e["flash"] = maxf(0.0, float(e["flash"]) - delta)
+			e["x"] = float(e["x"]) + float(e["vx"]) * wave_spd * delta
+			if float(e["x"]) < 100.0 or float(e["x"]) > 1180.0:
+				e["vx"] = -float(e["vx"])
+				e["x"] = clampf(float(e["x"]), 100.0, 1180.0)
+		else:
+			e["x"] = float(e["x"]) + float(e["vx"]) * delta
+			e["y"] = float(e["y"]) + float(e["vy"]) * wave_spd * delta
+			if float(e["y"]) > 730.0:
+				enemies.remove_at(i)
+	if not launch or enemies.size() > 9:
+		return
+	for e in enemies:
+		if int(e["kind"]) == 7:
+			var kind: int = [0, 1, 2, 3].pick_random()
+			var from := Vector2(float(e["x"]), float(e["y"]) + 40.0)
+			enemies.append({
+				"kind": kind, "x": from.x, "y": from.y,
+				"vx": clampf((px - from.x) / 2.6, -220.0, 220.0) + randf_range(-60.0, 60.0),
+				"vy": randf_range(160.0, 220.0), "pts": 15,
+			})
+			Game.sfx("jump")
+			break
 
 
 func _update_balls(delta: float) -> void:
@@ -157,10 +281,23 @@ func _update_balls(delta: float) -> void:
 		var bpos := Vector2(float(bl["x"]), float(bl["y"]))
 		for j in range(enemies.size() - 1, -1, -1):
 			var e := enemies[j]
-			if bpos.distance_to(Vector2(float(e["x"]), float(e["y"]))) < 28.0:
-				_kill_enemy(j)
+			if bpos.distance_to(Vector2(float(e["x"]), float(e["y"]))) < float(e.get("r", 28.0)):
+				_hit_enemy(j)
 				balls.remove_at(i)
 				break
+
+
+## A Caixa Surpresa aguenta várias bolinhas; os outros caem com uma.
+func _hit_enemy(j: int) -> void:
+	var e := enemies[j]
+	if int(e.get("hp", 1)) > 1:
+		e["hp"] = int(e["hp"]) - 1
+		e["flash"] = 0.1
+		add_score(10)
+		burst(Vector2(float(e["x"]), float(e["y"]) + 30.0), Color(1, 1, 1), 5, 180.0, 200.0)
+		Game.sfx("land")
+		return
+	_kill_enemy(j)
 
 
 func _kill_enemy(j: int) -> void:
@@ -169,16 +306,26 @@ func _kill_enemy(j: int) -> void:
 	var pts := int(e["pts"]) + wave * 2
 	add_score(pts)
 	popup("+%d" % pts, pos + Vector2(0, -24), Color(1, 0.95, 0.6))
-	var col: Color = [Color(1.0, 0.85, 0.2), Color(0.5, 0.7, 1.0), Color(1.0, 0.4, 0.4), Color(0.8, 0.55, 0.35)][int(e["kind"])]
+	var col: Color = TOY_COLORS[int(e["kind"])]
 	burst(pos, col, 14, 240.0, 300.0)
 	burst(pos, Color(1, 1, 1), 6, 160.0, 100.0)
 	Game.sfx("boom")
 	enemies.remove_at(j)
+	if int(e["kind"]) == 7:
+		# fechada a caixa, o que ela lançou desmorona junto e sobra uma vida de presente
+		for m in enemies:
+			burst(Vector2(float(m["x"]), float(m["y"])), TOY_COLORS[int(m["kind"])], 10, 200.0, 300.0)
+		enemies.clear()
+		for i in 5:
+			burst(pos + Vector2(randf_range(-60, 60), randf_range(-60, 60)), TOY_COLORS.pick_random(), 24, 320.0, 250.0)
+		if lives < 3:
+			lives += 1
+			popup("Vida extra!", pos + Vector2(0, 40), Color(1.0, 0.6, 0.7))
 	if enemies.is_empty():
 		var bonus := 100 * wave + int(energy) * 10
 		add_score(bonus)
 		clear_t = 2.0
-		popup("Onda limpa! +%d" % bonus, Vector2(640, 320), Color(1, 0.9, 0.4))
+		popup("Fase completa! +%d" % bonus, Vector2(640, 320), Color(1, 0.9, 0.4))
 		Game.sfx("win")
 
 
@@ -187,7 +334,7 @@ func _check_player_hit() -> void:
 		return
 	var body := Vector2(px, PLAYER_Y - 20.0)
 	for e in enemies:
-		if body.distance_to(Vector2(float(e["x"]), float(e["y"]))) < 36.0:
+		if body.distance_to(Vector2(float(e["x"]), float(e["y"]))) < float(e.get("r", 28.0)) + 8.0:
 			_lose_life("Pego pelos brinquedos!")
 			return
 
@@ -199,7 +346,7 @@ func _lose_life(msg: String) -> void:
 	burst(pos, Color(1.0, 1.0, 0.6), 14, 200.0, 100.0)
 	Game.sfx("hit")
 	if lives <= 0:
-		end_game("FIM DA BRINCADEIRA!", "Chegou até a onda %d" % wave)
+		end_game("FIM DA BRINCADEIRA!", "Chegou até a fase %d" % wave)
 		return
 	popup(msg, Vector2(640, 320), Color(1, 0.6, 0.55))
 	dead_t = 1.1
@@ -266,8 +413,18 @@ func _draw_enemy(e: Dictionary) -> void:
 			Chars.robot(self, p + Vector2(0, -2), 1.1, time)
 		2:
 			Chars.toy_car(self, p, 1.2, time)
-		_:
+		3:
 			Chars.teddy(self, p, 1.15, time)
+		4:
+			Chars.spin_top(self, p, 1.1, time + float(e["ph"]))
+		5:
+			# o avião aponta para onde voa
+			var angle := atan2(320.0, float(e["vx"])) if e.get("dive", false) else -PI * 0.5
+			Chars.paper_plane(self, p, 1.15, angle)
+		6:
+			Chars.bouncy_ball(self, p, 22.0, float(e["x"]) * 0.03)
+		7:
+			Chars.jack_box(self, p, 1.0, time, float(e["flash"]) > 0.0)
 
 
 func _draw_player() -> void:
@@ -298,3 +455,8 @@ func _draw_status() -> void:
 	if frac > 0.0:
 		Gfx.panel(self, Rect2(r.position, Vector2(r.size.x * frac, r.size.y)), col2, 5.0)
 	Gfx.text(self, "PILHAS", Vector2(430, 64), 14, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, 3)
+	for e in enemies:
+		if int(e["kind"]) == 7:
+			Gfx.panel(self, Rect2(440, 72, 400, 10), Color(0, 0, 0, 0.35), 5.0)
+			Gfx.panel(self, Rect2(440, 72, 400.0 * float(e["hp"]) / boss_max, 10), TOY_COLORS[7], 5.0)
+			Gfx.text(self, "CAIXA", Vector2(430, 82), 14, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, 3)

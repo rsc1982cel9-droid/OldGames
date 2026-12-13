@@ -178,3 +178,66 @@ static func ball(ci: CanvasItem, pos: Vector2, r: float, color: Color) -> void:
 	Gfx.glow(ci, pos, r * 2.4, Color(color.r, color.g, color.b, 0.35), 4)
 	ci.draw_circle(pos, r, color)
 	ci.draw_circle(pos + Vector2(-r * 0.3, -r * 0.3), r * 0.35, Color(1, 1, 1, 0.7))
+
+
+## Pião girando.
+static func spin_top(ci: CanvasItem, pos: Vector2, s: float = 1.0, t: float = 0.0) -> void:
+	_begin(ci, pos, 1.0, s)
+	ci.draw_line(Vector2(0, -12), Vector2(0, -22), Color(0.85, 0.7, 0.45), 4.0)
+	ci.draw_colored_polygon(
+		PackedVector2Array([Vector2(-18, -6), Vector2(-10, -14), Vector2(10, -14), Vector2(18, -6), Vector2(0, 20)]),
+		Color(0.3, 0.75, 0.5)
+	)
+	ci.draw_rect(Rect2(-18, -7, 36, 6), Color(1.0, 0.85, 0.3))
+	# listras correndo dão a impressão de rotação
+	for k in 3:
+		var x := fposmod(t * 40.0 + k * 12.0, 36.0) - 18.0
+		ci.draw_line(Vector2(x, -7), Vector2(x * 0.4, 8), Color(1, 1, 1, 0.7), 2.0)
+	ci.draw_line(Vector2(0, 18), Vector2(0, 23), Color(0.6, 0.65, 0.75), 3.0)
+	_end(ci)
+
+
+## Aviãozinho de papel apontando para `angle`.
+static func paper_plane(ci: CanvasItem, pos: Vector2, s: float = 1.0, angle: float = 0.0) -> void:
+	ci.draw_set_transform(pos, angle, Vector2(s, s))
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(24, 0), Vector2(-20, -18), Vector2(-10, 0)]), Color(0.98, 0.98, 1.0))
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(24, 0), Vector2(-10, 0), Vector2(-20, 18)]), Color(0.78, 0.82, 0.92))
+	ci.draw_line(Vector2(24, 0), Vector2(-10, 0), Color(0.45, 0.5, 0.65), 1.5)
+	_end(ci)
+
+
+## Bola pula-pula listrada.
+static func bouncy_ball(ci: CanvasItem, pos: Vector2, r: float, roll: float = 0.0) -> void:
+	ci.draw_set_transform(pos, roll, Vector2.ONE)
+	ci.draw_circle(Vector2.ZERO, r, Color(0.95, 0.4, 0.65))
+	ci.draw_arc(Vector2.ZERO, r * 0.6, 0.0, TAU, 24, Color(1.0, 0.95, 0.5), 5.0)
+	ci.draw_line(Vector2(-r, 0), Vector2(r, 0), Color(0.4, 0.8, 1.0), 5.0)
+	_end(ci)
+	ci.draw_circle(pos + Vector2(-r * 0.35, -r * 0.4), r * 0.2, Color(1, 1, 1, 0.8))
+
+
+## Caixa surpresa: a chefe, uma caixa com um palhaço na ponta da mola.
+static func jack_box(ci: CanvasItem, pos: Vector2, s: float = 1.0, t: float = 0.0, flash: bool = false) -> void:
+	_begin(ci, pos, 1.0, s)
+	var bob := sin(t * 5.0) * 6.0
+	var spring := PackedVector2Array()
+	for i in 7:
+		spring.append(Vector2(-12.0 if i % 2 == 0 else 12.0, 12.0 - i * (6.0 + bob * 0.15)))
+	ci.draw_polyline(spring, Color(0.75, 0.78, 0.86), 4.0)
+	var head := Vector2(0, -36 - bob)
+	for side: float in [-1.0, 1.0]:
+		ci.draw_circle(head + Vector2(side * 26.0, 2), 12.0, Color(1.0, 0.55, 0.2))
+	ci.draw_circle(head, 26.0, Color(1, 1, 1) if flash else Color(1.0, 0.9, 0.8))
+	ci.draw_colored_polygon(
+		PackedVector2Array([head + Vector2(-20, -18), head + Vector2(20, -18), head + Vector2(0, -52)]), Color(0.35, 0.8, 0.95)
+	)
+	ci.draw_circle(head + Vector2(0, -52), 6.0, Color(1.0, 0.85, 0.3))
+	for side: float in [-1.0, 1.0]:
+		ci.draw_circle(head + Vector2(side * 9.0, -5), 4.0, Color(0.15, 0.1, 0.15))
+		ci.draw_line(head + Vector2(side * 3.0, -13), head + Vector2(side * 16.0, -18), Color(0.3, 0.15, 0.15), 3.0)
+	ci.draw_circle(head + Vector2(0, 3), 6.0, Color(1.0, 0.25, 0.3))
+	ci.draw_arc(head + Vector2(0, 8), 12.0, 0.3, PI - 0.3, 12, Color(0.7, 0.15, 0.2), 4.0)
+	Gfx.panel(ci, Rect2(-46, 14, 92, 52), Color(1, 1, 1) if flash else Color(0.6, 0.38, 0.85), 8.0, 4.0, Color(1.0, 0.85, 0.3), 8.0)
+	ci.draw_circle(Vector2(0, 40), 14.0, Color(1.0, 0.85, 0.3))
+	Gfx.text(ci, "?", Vector2(0, 49), 26, Color(0.4, 0.2, 0.6))
+	_end(ci)
