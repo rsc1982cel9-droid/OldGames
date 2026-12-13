@@ -1,0 +1,56 @@
+# OldGames
+
+Coleção de minijogos para PC (Windows) e navegador, inspirados em clássicos do Atari com temas novos.
+Feito em **Godot 4.7** (GDScript), 2D desenhado por código, sem arquivos de arte.
+
+| Jogo | Inspirado em | Ideia |
+| --- | --- | --- |
+| **Pegue seu Bebê** | Keystone Kapers | Uma mãe persegue o bebê fujão pelos andares de um shopping, com escadas rolantes, carrinhos e bolas. |
+| **Sorvete Derretido** | Frostbite | Um sorveteiro pula em blocos de gelo para montar o sorvete antes que o sol derreta tudo. |
+| **Invasão dos Brinquedos** | Megamania | Brinquedos vivos invadem o quarto em ondas; defenda-se com o lança-bolinhas e cuide das pilhas. |
+
+## Controles
+
+- Teclado: setas ou WASD para mover/pular entre andares, `Espaço` para ação (pular/atirar), `Esc` volta ao menu.
+- Celular: botões na tela aparecem ao primeiro toque.
+
+## Desenvolvimento
+
+Abra a pasta no Godot (`C:\Tools\godot\Godot_v4.7.2-stable_win64.exe`) ou rode direto:
+
+```powershell
+C:\Tools\godot\Godot_v4.7.2-stable_win64.exe --path .
+```
+
+## Exportar para Windows (.exe)
+
+Gera um único `OldGames.exe` (o pacote do jogo vai embutido), sem precisar instalar nada para jogar.
+
+```powershell
+C:\Tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --export-release "Windows Desktop" build/windows/OldGames.exe
+```
+
+Os recordes ficam em `%APPDATA%\Godot\app_userdata\OldGames`.
+
+## Exportar para a web
+
+Os templates de exportação 4.7.2 (`web_nothreads`) já precisam estar instalados.
+
+```powershell
+C:\Tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --export-release Web build/web/index.html
+cd build\web
+python -m http.server 8060
+```
+
+Abra `http://127.0.0.1:8060/index.html`. Para publicar (itch.io, GitHub Pages), envie o conteúdo de `build/web`.
+
+## Estrutura
+
+```
+scripts/game.gd         # autoload: navegação, recordes (user://), sons sintéticos
+scripts/minigame.gd     # classe base: HUD, fim de jogo, partículas, popups
+scripts/touch_controls.gd
+scripts/fx/             # Gfx (desenho) e Chars (personagens/brinquedos)
+scenes/menu.tscn        # menu
+games/<jogo>/           # um script + cena por minijogo
+```
