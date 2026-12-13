@@ -36,6 +36,8 @@ var touch_mode: bool = false
 var _scores: Dictionary = {}
 var _player: AudioStreamPlayer
 var _playback: AudioStreamGeneratorPlayback
+## Sons tocando ao mesmo tempo: {"buf": PackedFloat32Array, "pos": int}. Misturados a cada quadro.
+var _voices: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -120,7 +122,7 @@ func _setup_input() -> void:
 func _setup_audio() -> void:
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = MIX_RATE
-	gen.buffer_length = 0.4
+	gen.buffer_length = 0.15
 	_player = AudioStreamPlayer.new()
 	_player.stream = gen
 	_player.volume_db = 0.0
@@ -152,35 +154,88 @@ func sfx(kind: String) -> void:
 			_tones([[300.0, 60.0, 0.20, 2]])
 		"step":
 			_tones([[500.0, 380.0, 0.05, 0]])
+		"ready":
+			# última bola: sorvete completo
+			_tones([[784.0, 784.0, 0.07, 0], [988.0, 988.0, 0.07, 0], [1175.0, 1175.0, 0.07, 0], [1568.0, 1568.0, 0.22, 0]])
+		"success":
+			# fanfarra de vitória: melodia + acompanhamento tocando juntos
+			_tones([
+				[523.0, 523.0, 0.11, 1], [659.0, 659.0, 0.11, 1], [784.0, 784.0, 0.11, 1],
+				[1046.0, 1046.0, 0.16, 1], [0.0, 0.0, 0.05, 0], [784.0, 784.0, 0.09, 1],
+				[1046.0, 1046.0, 0.45, 1],
+			], 0.16)
+			_tones([
+				[262.0, 262.0, 0.33, 0], [392.0, 392.0, 0.21, 0], [0.0, 0.0, 0.05, 0],
+				[523.0, 523.0, 0.09, 0], [659.0, 659.0, 0.45, 0],
+			], 0.22)
 		"bark":
 			# "au-au": dois latidos curtos com uma pausa
 			_tones([[620.0, 260.0, 0.08, 1], [0.0, 0.0, 0.06, 0], [560.0, 240.0, 0.09, 1]])
 
 
-func _tones(list: Array) -> void:
+## Gera uma sequência de notas [freq_inicial, freq_final, duração, onda] e põe para tocar.
+## Onda: 0 = seno, 1 = quadrada, 2 = ruído. Cada chamada vira uma voz misturada com as outras.
+func _tones(list: Array, volume: float = 0.22) -> void:
 	if _playback == null:
 		return
+	var buf := PackedFloat32Array()
 	for t: Array in list:
 		var f0: float = t[0]
 		var f1: float = t[1]
 		var dur: float = t[2]
 		var wave: int = t[3]
 		var n := int(dur * MIX_RATE)
-		if _playback.get_frames_available() < n:
-			return
-		var buf := PackedVector2Array()
-		buf.resize(n)
+		var start := buf.size()
+		buf.resize(start + n)
 		var phase := 0.0
 		for i in n:
 			var k := float(i) / n
 			phase += lerpf(f0, f1, k) / MIX_RATE
 			var s := 0.0
-			if wave == 0:
+			if f0 <= 0.0 and wave != 2:
+				s = 0.0
+			elif wave == 0:
 				s = sin(phase * TAU)
 			elif wave == 1:
 				s = 1.0 if fmod(phase, 1.0) < 0.5 else -1.0
 			else:
 				s = randf() * 2.0 - 1.0
-			s *= (1.0 - k) * 0.22
-			buf[i] = Vector2(s, s)
-		_playback.push_buffer(buf)
+			# ataque curto evita estalos; depois a nota some aos poucos
+			var env := minf(1.0, i / 60.0) * (1.0 - k * 0.85)
+			buf[start + i] = s * env * volume
+	if _voices.size() >= 8:
+		_voices.pop_front()
+	_voices.append({"buf": buf, "pos": 0})
+
+
+func _process(_delta: float) -> void:
+	_mix()
+
+
+## Soma as vozes ativas e entrega ao gerador só o que cabe no buffer (baixa latência).
+func _mix() -> void:
+	if _playback == null:
+		return
+	var n := _playback.get_frames_available()
+	if n <= 0:
+		return
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for vi in range(_voices.size() - 1, -1, -1):
+		var v := _voices[vi]
+		var buf: PackedFloat32Array = v["buf"]
+		var pos: int = v["pos"]
+		var m := mini(n, buf.size() - pos)
+		for i in m:
+			out[i] += buf[pos + i]
+		pos += m
+		if pos >= buf.size():
+			_voices.remove_at(vi)
+		else:
+			v["pos"] = pos
+	var frames := PackedVector2Array()
+	frames.resize(n)
+	for i in n:
+		var x := clampf(out[i], -1.0, 1.0)
+		frames[i] = Vector2(x, x)
+	_playback.push_buffer(frames)

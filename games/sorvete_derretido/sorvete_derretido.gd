@@ -44,6 +44,10 @@ var hopping: bool = false
 var hop_t: float = 0.0
 var hop_to: int = 0
 var facing: float = 1.0
+## Caminhada: walk_amt vai suavemente de 0 a 1; walk_phase marca o passo.
+var walk_amt: float = 0.0
+var walk_phase: float = 0.0
+var walking: bool = false
 ## Pedaço de gelo onde o jogador está: {"c": grupo, "i": índice do pedaço}. Vazio na praia.
 var stand: Dictionary = {}
 ## Posição do jogador relativa ao centro do pedaço em que está.
@@ -158,6 +162,7 @@ func tick(delta: float) -> void:
 	push_dx = 0.0
 	_update_critters(delta)
 	_update_dog(delta)
+	walking = false
 	match state:
 		State.PLAY:
 			_play(delta)
@@ -171,12 +176,18 @@ func tick(delta: float) -> void:
 		State.WON:
 			state_t -= delta
 			px = lerpf(px, CONE_X + 55.0, minf(1.0, delta * 3.0))
+			walking = absf(px - (CONE_X + 55.0)) > 4.0
 			facing = -1.0
 			if int(state_t * 10.0) % 4 == 0:
 				burst(Vector2(CONE_X, 120.0), SCOOP_COLORS[randi() % SCOOP_COLORS.size()], 4, 220.0, 260.0)
 			if state_t <= 0.0:
 				level += 1
 				new_level()
+	walk_amt = move_toward(walk_amt, 1.0 if walking else 0.0, delta * 8.0)
+	if walk_amt > 0.0:
+		walk_phase += delta * 13.0
+	else:
+		walk_phase = 0.0
 	info_text = "Fase %d     Bolas %d / %d" % [level, scoops, need]
 
 
@@ -237,6 +248,7 @@ func _play(delta: float) -> void:
 	var dir := Input.get_axis("left", "right")
 	if dir != 0.0:
 		facing = signf(dir)
+		walking = true
 	if not stand.is_empty():
 		if not _walk_on_ice(dir * PLAYER_SPEED * delta, false):
 			return
@@ -304,7 +316,7 @@ func _land() -> void:
 			var bonus := 300 + int(melt * 200.0)
 			add_score(bonus)
 			popup("Sorvete pronto! +%d" % bonus, Vector2(640, 300), Color(1, 0.9, 0.4))
-			Game.sfx("win")
+			Game.sfx("success")
 		else:
 			popup("Faltam %d bolas!" % (need - scoops), pos + Vector2(0, -90), Color(1, 0.85, 0.5))
 		return
@@ -326,7 +338,11 @@ func _land() -> void:
 					add_score(10)
 					popup("+1 bola", pos + Vector2(0, -80), SCOOP_COLORS[(scoops - 1) % SCOOP_COLORS.size()])
 					burst(pos, SCOOP_COLORS[(scoops - 1) % SCOOP_COLORS.size()], 10, 160.0, 200.0)
-					Game.sfx("coin")
+					if scoops == need:
+						popup("Sorvete completo! Leve até a praia de cima!", Vector2(640, 330), Color(1, 0.9, 0.4))
+						Game.sfx("ready")
+					else:
+						Game.sfx("coin")
 			return
 	_lose("Splash!", true)
 	burst(pos, Color(0.6, 0.9, 1.0), 20, 240.0, 500.0)
@@ -425,7 +441,7 @@ func _update_dog(delta: float) -> void:
 		_lose("O cachorro pegou sua casquinha!", false)
 	dog_bark_anim = maxf(0.0, dog_bark_anim - delta)
 	dog_bark_t -= delta
-	if dog_bark_t <= 0.0:
+	if dog_bark_t <= 0.0 and state != State.WON:
 		Game.sfx("bark")
 		dog_bark_anim = 0.35
 		dog_bark_t = randf_range(0.6, 0.9) if chase else randf_range(1.8, 3.2)
@@ -668,7 +684,7 @@ func _draw_player() -> void:
 	var p := Vector2(px, _py())
 	var arc := sin(hop_t * PI) if hopping else 0.0
 	draw_circle(Vector2(px, LANE_Y[lane] + 4.0), 18.0 - arc * 6.0, Color(0, 0, 0, 0.18))
-	Chars.scooper(self, p, facing, time, 0.75, arc)
+	Chars.scooper(self, p, facing, time, 0.75, arc, 0.0 if hopping else walk_amt, walk_phase)
 
 
 func _draw_status() -> void:

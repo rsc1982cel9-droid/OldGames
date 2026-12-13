@@ -77,18 +77,27 @@ static func baby(
 
 ## Sorveteiro com casquinha na mão.
 static func scooper(
-	ci: CanvasItem, pos: Vector2, facing: float, t: float, s: float = 1.0, jump: float = 0.0
+	ci: CanvasItem, pos: Vector2, facing: float, t: float, s: float = 1.0, jump: float = 0.0,
+	walk: float = 0.0, phase: float = 0.0
 ) -> void:
+	## walk (0..1) liga a caminhada; phase é a fase do passo (avança com o tempo enquanto anda).
 	_begin(ci, pos, facing, s)
 	var skin := Color(1.0, 0.8, 0.65)
-	var squash := 1.0 + jump * 0.0
+	# o corpo sobe e desce a cada passo
+	var bob := -absf(sin(phase)) * 3.0 * walk
 	ci.draw_circle(Vector2(0, 0), 16.0, Color(0, 0, 0, 0.12))
 	for side in [-1.0, 1.0]:
-		ci.draw_line(Vector2(5.0 * side, -26), Vector2(5.0 * side + side * jump * 6.0, -2), Color(0.25, 0.3, 0.6), 7.0, true)
-		ci.draw_circle(Vector2(5.0 * side + side * jump * 6.0 + 2, -2), 5.0, Color(0.95, 0.95, 0.95))
-	ci.draw_circle(Vector2(0, -40 * squash), 17.0, Color(1.0, 1.0, 1.0))
+		var swing := sin(phase + (0.0 if side > 0.0 else PI)) * walk
+		var hip := Vector2(5.0 * side, -26.0 + bob)
+		var foot := Vector2(5.0 * side + side * jump * 6.0 + swing * 11.0, -2.0 - maxf(0.0, swing) * 6.0)
+		ci.draw_line(hip, foot, Color(0.25, 0.3, 0.6), 7.0, true)
+		ci.draw_circle(foot + Vector2(2, 0), 5.0, Color(0.95, 0.95, 0.95))
+	ci.draw_set_transform(pos + Vector2(0, bob * s), 0.0, Vector2(s * facing, s))
+	ci.draw_circle(Vector2(0, -40), 17.0, Color(1.0, 1.0, 1.0))
 	ci.draw_rect(Rect2(-17, -46, 34, 7), Color(0.35, 0.8, 1.0))
-	ci.draw_line(Vector2(-14, -48), Vector2(-24, -62 + jump * 8.0), skin, 6.0, true)
+	# braço livre balança no ritmo dos passos
+	var arm := sin(phase) * 6.0 * walk
+	ci.draw_line(Vector2(-14, -48), Vector2(-24 - arm, -62 + jump * 8.0 + absf(arm) * 0.5), skin, 6.0, true)
 	ci.draw_line(Vector2(14, -48), Vector2(22, -34), skin, 6.0, true)
 	ci.draw_circle(Vector2(0, -68), 14.0, skin)
 	# chapéu de papel
