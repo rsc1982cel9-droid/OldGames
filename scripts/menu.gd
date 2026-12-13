@@ -206,6 +206,23 @@ func _draw_icon(id: String, art: Rect2) -> void:
 				Arte.bola(self, pup + Vector2(side * 8.0, -5.0), 3.5, Color(0.08, 0.05, 0.03))
 			Arte.bola(self, pup + Vector2(0, 7), 6.0, Color(0.12, 0.08, 0.06))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"rolima":
+			# pista vista de cima e dois carrinhos disputando
+			var meio := art.get_center()
+			Gfx.panel(self, Rect2(art.position + Vector2(8, 8), art.size - Vector2(16, 16)), Color(0.3, 0.6, 0.25), 14.0)
+			Gfx.panel(self, Rect2(meio - Vector2(58, 56), Vector2(116, 112)), Color(0.24, 0.25, 0.3), 46.0, 4.0, Color(0.95, 0.92, 0.88))
+			Gfx.panel(self, Rect2(meio - Vector2(30, 28), Vector2(60, 56)), Color(0.36, 0.68, 0.3), 24.0, 4.0, Color(0.9, 0.2, 0.2))
+			for n in 2:
+				var a := _time * 2.2 - n * 0.9
+				var p := meio + Vector2(cos(a) * 44.0, sin(a) * 42.0)
+				draw_set_transform(p, a + PI * 0.5, Vector2.ONE)
+				var cor: Color = [Color(0.93, 0.16, 0.16), Color(0.12, 0.46, 0.95)][n]
+				for side: float in [-1.0, 1.0]:
+					Arte.caixa(self, Rect2(-10, side * 9.0 - 3.0, 8, 6), Color(0.08, 0.08, 0.1))
+					Arte.caixa(self, Rect2(4, side * 9.0 - 3.0, 8, 6), Color(0.08, 0.08, 0.1))
+				Gfx.panel(self, Rect2(-13, -7, 28, 14), cor, 6.0)
+				Arte.bola(self, Vector2(-2, 0), 6.5, Color(1.0, 0.85, 0.15) if n == 0 else Color.WHITE)
+				draw_set_transform(Vector2.ZERO)
 		"rio":
 			# o rio entre a mata e o tucano Pipo batendo as asas
 			var x := art.position.x + 8.0

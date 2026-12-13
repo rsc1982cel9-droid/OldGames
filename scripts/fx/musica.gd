@@ -52,6 +52,12 @@ const TEMAS: Dictionary = {
 		"melodia": [0, -1, 4, -1, 5, 4, 2, -1, 3, -1, 6, -1, 7, 6, 4, -1, 7, -1, 9, 8, 7, -1, 5, -1, 4, 2, 3, 1, 0, -1, -1, -1],
 		"baixo": [0, 0, 6, 6, 3, 4, 6, 0],
 	},
+	# corrida de rolimã ladeira abaixo
+	"rolima": {
+		"passo": 0.135, "tom": 329.6, "escala": "mixo", "onda": 1, "volume": 0.024,
+		"melodia": [0, 2, 4, -1, 4, 5, 4, 2, 6, -1, 4, -1, 7, 6, 4, -1, 3, 5, 7, -1, 7, 8, 7, 5, 4, 7, 9, 7, 6, 4, 2, -1],
+		"baixo": [0, 0, 6, 0, 3, 3, 4, 6],
+	},
 	# faxina animada com balanço
 	"robo": {
 		"passo": 0.2, "tom": 349.2, "escala": "maior", "onda": 1, "volume": 0.026,

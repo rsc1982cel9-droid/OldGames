@@ -64,6 +64,13 @@ var games: Array[Dictionary] = [
 		"scene": "res://games/rio_acima/rio_acima.tscn",
 		"color": Color(1.0, 0.65, 0.15),
 	},
+	{
+		"id": "rolima",
+		"title": "Grande Prêmio Rolimã",
+		"desc": "Oito corridas de carrinho de rolimã, com turbo de garrafa e oficina!",
+		"scene": "res://games/gp_rolima/gp_rolima.tscn",
+		"color": Color(1.0, 0.75, 0.2),
+	},
 ]
 
 var touch_mode: bool = false

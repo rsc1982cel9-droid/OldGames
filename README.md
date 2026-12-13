@@ -5,6 +5,7 @@ Feito em **Godot 4.7** (GDScript), 2D desenhado por código, sem arquivos de art
 
 | Jogo | Inspirado em | Ideia |
 | --- | --- | --- |
+| **Grande Prêmio Rolimã** | corridas vistas do alto | Oito corridas em 3D com carrinhos de rolimã, turbo de garrafa e uma oficina para melhorar o seu. |
 | **Pegue seu Bebê** | Keystone Kapers | Uma mãe persegue o bebê fujão pelos andares de um shopping, com escadas rolantes, carrinhos e bolas. |
 | **Sorvete Derretido** | Frostbite | Um sorveteiro pula em blocos de gelo para montar o sorvete antes que o sol derreta tudo. |
 | **Caça ao Tesouro da Vovó** | jogos de aventura | Uma menina atravessa a floresta, junta as peças do mapa e acha o baú antes do pôr do sol. |
@@ -17,6 +18,8 @@ Feito em **Godot 4.7** (GDScript), 2D desenhado por código, sem arquivos de art
 ## Controles
 
 - Teclado: setas ou WASD para mover/pular entre andares, `Espaço` para ação (pular/atirar), `Esc` volta ao menu, `M` liga e desliga a música.
+
+No **Grande Prêmio Rolimã** (corridas em 3D): `Espaço` ou `↑` acelera, `← →` vira, `↓` freia e `C`/`Shift`/botão direito usa o turbo.
 - Mouse: botão esquerdo atira nos jogos de tiro; no Rio Acima, o direito (ou `C`) chama a chuva.
 - Celular: botões na tela aparecem ao primeiro toque.
 
