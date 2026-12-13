@@ -52,6 +52,7 @@ var level_total: float = 130.0
 var baby_speed: float = 195.0
 var caught_t: float = 0.0
 var cam: float = 0.0
+var fundos: Array[SubViewport] = []
 
 var m: Runner = Runner.new()
 var m_jh: float = 0.0
@@ -81,6 +82,9 @@ var lift_y: float = 640.0
 
 
 func configure() -> void:
+	luz_cor = Color(1.0, 0.9, 0.75, 0.08)
+	particulas = ""
+	vinheta = 0.36
 	game_id = "bebe"
 	accent = Color(1.0, 0.45, 0.55)
 	touch_actions = ["left", "right", "up", "down", "action"]
@@ -88,6 +92,7 @@ func configure() -> void:
 
 
 func setup() -> void:
+	_assar_shopping()
 	_build_stairs()
 	start_level()
 
@@ -518,9 +523,8 @@ func _in_view(x: float, margin: float = 120.0) -> bool:
 
 
 func _draw() -> void:
-	Gfx.vgrad(self, Rect2(cam - 10, 0, 1300, 720), Color(0.99, 0.92, 0.87), Color(0.96, 0.82, 0.8))
-	for i in 3:
-		_draw_floor_wall(i)
+	for metade in fundos.size():
+		draw_texture(fundos[metade].get_texture(), Vector2(metade * WORLD_W * 0.5, 0), Color(0.72, 0.68, 0.82))
 	_draw_elevator()
 	for s in stairs:
 		if int(s["dir"]) == 1 and str(s["kind"]) == "esc":
@@ -543,46 +547,65 @@ func _draw() -> void:
 	_draw_minimap()
 
 
-func _draw_floor_wall(i: int) -> void:
+## Paredes, vitrines e piso são pintados uma vez só, em duas metades do shopping.
+func _assar_shopping() -> void:
+	for metade in 2:
+		var vp := Arte.assar(self, _pintar_shopping, Vector2i(int(WORLD_W * 0.5), 720))
+		(vp.get_child(0) as Node2D).position.x = -metade * WORLD_W * 0.5
+		fundos.append(vp)
+
+
+func _pintar_shopping(ci: CanvasItem) -> void:
+	Gfx.vgrad(ci, Rect2(0, 0, WORLD_W, 720), Color(0.34, 0.24, 0.45), Color(0.58, 0.40, 0.55))
+	Arte.textura(ci, Rect2(0, 0, WORLD_W, 720), "pedra", 0.12)
+	for i in 3:
+		_draw_floor_wall(ci, i)
+
+
+func _draw_floor_wall(ci: CanvasItem, i: int) -> void:
 	var fy: float = FLOORS[i]
 	var top := fy - WALL_H
-	draw_rect(Rect2(cam - 10, top, 1300, 14), Color(0.55, 0.42, 0.5))
-	var k0 := maxi(0, int(floorf((cam - 40.0) / 160.0)))
-	for k in range(k0, k0 + 10):
-		Gfx.panel(self, Rect2(80 + k * 160, top + 14, 70, 7), Color(1, 0.98, 0.8), 3.0)
+	Arte.caixa(ci, Rect2(0, top, WORLD_W, 14), Color(0.55, 0.42, 0.5))
+	for k in int(WORLD_W / 160.0):
+		Gfx.panel(ci, Rect2(80 + k * 160, top + 14, 70, 7), Color(1, 0.98, 0.8), 3.0)
+	# luminárias
+	for k in int(WORLD_W / 320.0):
+		var lx := 160.0 + k * 320.0
+		RioArte.brilho(ci, Vector2(lx, top + 20), 18.0, Color(1.0, 0.92, 0.6, 0.6))
 	var names: Array = SHOPS[i]
-	var s0 := maxi(0, int(floorf((cam - 240.0) / 250.0)))
-	for k in range(s0, s0 + 7):
+	for k in int(WORLD_W / 250.0):
 		var x := 30.0 + k * 250.0
 		if x > WORLD_W - 250.0:
 			break
 		if absf(x + 110.0 - CENTER_X) < 150.0:
 			continue
 		var col := SHOP_COLORS[(k + i * 2) % SHOP_COLORS.size()]
-		Gfx.panel(self, Rect2(x, top + 44, 220, 100), Color(0.62, 0.85, 0.95), 8.0, 3.0, col.darkened(0.2), 6.0)
-		Gfx.vgrad(self, Rect2(x + 6, top + 50, 208, 40), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0.0))
-		for j in 4:
-			var px := x + 30.0 + j * 50.0
-			draw_circle(Vector2(px, top + 128), 13.0, col.lightened(0.15 * (j % 2)))
-			draw_rect(Rect2(px - 6, top + 102, 12, 14), col.darkened(0.15))
+		Gfx.panel(ci, Rect2(x, top + 44, 220, 100), Color(0.62, 0.85, 0.95), 8.0, 3.0, col.darkened(0.2), 6.0)
+		# vitrine acesa, com reflexo no vidro
+		RioArte.brilho(ci, Vector2(x + 110, top + 96), 104.0, Color(1.0, 0.9, 0.6, 0.25))
+		Gfx.vgrad(ci, Rect2(x + 6, top + 50, 208, 40), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0.0))
+		# prateleiras discretas: nada na vitrine pode parecer obstáculo
+		for j in 2:
+			ci.draw_rect(Rect2(x + 18, top + 88 + j * 34.0, 184, 3), Color(col.r, col.g, col.b, 0.3))
 		for j in 8:
 			var sc := col if j % 2 == 0 else Color(1, 1, 1)
-			draw_rect(Rect2(x - 6 + j * 29.0, top + 24, 29, 22), sc)
-		Gfx.text(self, str(names[(k * 3 + i) % names.size()]), Vector2(x + 110, top + 41), 15, Color(0.15, 0.1, 0.2), HORIZONTAL_ALIGNMENT_CENTER, 3, Color(1, 1, 1, 0.8))
+			Arte.caixa(ci, Rect2(x - 6 + j * 29.0, top + 24, 29, 22), sc)
+		Gfx.text(ci, str(names[(k * 3 + i) % names.size()]), Vector2(x + 110, top + 41), 15, Color(0.15, 0.1, 0.2), HORIZONTAL_ALIGNMENT_CENTER, 3, Color(1, 1, 1, 0.8))
 	# piso
 	if i == 0:
-		Gfx.vgrad(self, Rect2(cam - 10, fy, 1300, 720 - fy), Color(0.62, 0.45, 0.5), Color(0.32, 0.22, 0.3))
+		Gfx.vgrad(ci, Rect2(0, fy, WORLD_W, 720 - fy), Color(0.62, 0.45, 0.5), Color(0.32, 0.22, 0.3))
 	else:
-		draw_rect(Rect2(cam - 10, fy, 1300, 26), Color(0.5, 0.36, 0.44))
-	draw_rect(Rect2(cam - 10, fy, 1300, 6), Color(0.88, 0.72, 0.68))
-	var f0 := int(floorf((cam - 20.0) / 50.0))
-	for k in range(f0, f0 + 28):
-		draw_line(Vector2(k * 50.0 + 20.0, fy + 6), Vector2(k * 50.0, fy + 26 if i > 0 else fy + 40), Color(0, 0, 0, 0.1), 2.0)
+		Arte.caixa(ci, Rect2(0, fy, WORLD_W, 26), Color(0.5, 0.36, 0.44))
+	Arte.caixa(ci, Rect2(0, fy, WORLD_W, 6), Color(0.88, 0.72, 0.68))
+	for k in int(WORLD_W / 50.0):
+		Arte.linha(ci, Vector2(k * 50.0 + 20.0, fy + 6), Vector2(k * 50.0, fy + 26 if i > 0 else fy + 40), Color(0, 0, 0, 0.1), 2.0)
+	# piso de mármore encerado
+	Arte.textura(ci, Rect2(0, fy + 6, WORLD_W, 720 - fy - 6 if i == 0 else 20), "pedra", 0.3, Vector2(0, fy))
+	for k in int(WORLD_W / 320.0):
+		RioArte.brilho(ci, Vector2(160.0 + k * 320.0, fy + 18), 70.0, Color(1, 0.92, 0.75, 0.3))
 	# paredes das pontas
-	if cam < 60.0:
-		draw_rect(Rect2(0, top, 40, WALL_H), Color(0.4, 0.3, 0.4))
-	if cam + 1280.0 > WORLD_W - 60.0:
-		draw_rect(Rect2(WORLD_W - 40.0, top, 40, WALL_H), Color(0.4, 0.3, 0.4))
+	Arte.caixa(ci, Rect2(0, top, 40, WALL_H), Color(0.4, 0.3, 0.4))
+	Arte.caixa(ci, Rect2(WORLD_W - 40.0, top, 40, WALL_H), Color(0.4, 0.3, 0.4))
 
 
 func _draw_elevator() -> void:
@@ -591,7 +614,7 @@ func _draw_elevator() -> void:
 	var top := FLOORS[2] - WALL_H + 14.0
 	var h := FLOORS[0] - top
 	Gfx.panel(self, Rect2(CENTER_X - 50, top, 100, h), Color(0.75, 0.9, 1.0, 0.25), 6.0, 4.0, Color(0.35, 0.38, 0.5), 10.0)
-	draw_line(Vector2(CENTER_X, top), Vector2(CENTER_X, FLOORS[0]), Color(0.35, 0.38, 0.5, 0.5), 2.0)
+	Arte.linha(self, Vector2(CENTER_X, top), Vector2(CENTER_X, FLOORS[0]), Color(0.35, 0.38, 0.5, 0.5), 2.0)
 	for f in 3:
 		Gfx.panel(self, Rect2(CENTER_X - 50, FLOORS[f] - 6, 100, 10), Color(0.35, 0.38, 0.5), 2.0)
 		Gfx.text(self, "ELEVADOR", Vector2(CENTER_X, FLOORS[f] - WALL_H + 36.0), 14, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 3)
@@ -600,22 +623,22 @@ func _draw_elevator() -> void:
 		cy = lerpf(m.ride_from.y, m.ride_to.y, minf(m.ride_t / m.ride_dur, 1.0))
 	Gfx.panel(self, Rect2(CENTER_X - 38, cy - 130, 76, 130), Color(0.85, 0.9, 0.98, 0.9), 6.0, 3.0, Color(0.5, 0.55, 0.7), 8.0)
 	Gfx.vgrad(self, Rect2(CENTER_X - 32, cy - 124, 64, 50), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0.0))
-	draw_circle(Vector2(CENTER_X, cy - 142), 5.0, Color(1.0, 0.8, 0.3))
+	Arte.bola(self, Vector2(CENTER_X, cy - 142), 5.0, Color(1.0, 0.8, 0.3))
 
 
 func _draw_escalator(s: Dictionary) -> void:
 	var a := Vector2(float(s["x"]), FLOORS[int(s["floor"])])
 	var bb := Vector2(float(s["to_x"]), FLOORS[int(s["to_floor"])])
-	draw_colored_polygon(PackedVector2Array([a, bb, bb + Vector2(0, 26), a + Vector2(0, 26)]), Color(0.3, 0.32, 0.42))
+	Arte.poli(self, PackedVector2Array([a, bb, bb + Vector2(0, 26), a + Vector2(0, 26)]), Color(0.3, 0.32, 0.42))
 	var rail := Vector2(0, -78)
-	draw_colored_polygon(PackedVector2Array([a + rail, bb + rail, bb, a]), Color(0.75, 0.9, 1.0, 0.22))
-	draw_line(a + rail, bb + rail, Color(0.2, 0.22, 0.3), 5.0, true)
-	draw_line(a + rail, bb + rail + Vector2(0, -1), Color(0.8, 0.85, 1.0, 0.7), 2.0, true)
+	Arte.poli(self, PackedVector2Array([a + rail, bb + rail, bb, a]), Color(0.75, 0.9, 1.0, 0.22))
+	Arte.linha(self, a + rail, bb + rail, Color(0.2, 0.22, 0.3), 5.0, true)
+	Arte.linha(self, a + rail, bb + rail + Vector2(0, -1), Color(0.8, 0.85, 1.0, 0.7), 2.0, true)
 	for k in 9:
 		var t := fmod(k / 9.0 + time * 0.25, 1.0)
 		var p := a.lerp(bb, t)
-		draw_line(p, p + Vector2(0, 11), Color(0.85, 0.88, 1.0, 0.8), 3.0)
-	draw_line(a, bb, Color(1, 1, 1, 0.8), 2.0)
+		Arte.linha(self, p, p + Vector2(0, 11), Color(0.85, 0.88, 1.0, 0.8), 3.0)
+	Arte.linha(self, a, bb, Color(1, 1, 1, 0.8), 2.0)
 	Gfx.glow(self, a + Vector2(0, -6), 34.0, Color(1.0, 0.9, 0.5, 0.35), 4)
 
 
@@ -624,7 +647,7 @@ func _warn(x: float, y: float) -> void:
 	var yy := y + sin(time * 7.0 + x) * 3.0
 	var pulse := 0.9 + 0.1 * sin(time * 9.0)
 	Gfx.glow(self, Vector2(x, yy), 30.0, Color(1.0, 0.1, 0.15, 0.35), 4)
-	draw_colored_polygon(
+	Arte.poli(self, 
 		PackedVector2Array([Vector2(x - 14 * pulse, yy + 11), Vector2(x + 14 * pulse, yy + 11), Vector2(x, yy - 15 * pulse)]),
 		Color(0.92, 0.12, 0.2)
 	)
@@ -638,18 +661,18 @@ func _warn(x: float, y: float) -> void:
 ## Fita de perigo (listras vermelhas e brancas) no chão, sob o obstáculo.
 func _hazard_tape(x: float, fy: float, w: float) -> void:
 	var x0 := x - w * 0.5
-	draw_rect(Rect2(x0, fy - 4, w, 6), Color(0.92, 0.12, 0.2))
+	Arte.caixa(self, Rect2(x0, fy - 4, w, 6), Color(0.92, 0.12, 0.2))
 	var n := int(w / 12.0)
 	for k in n:
 		if k % 2 == 0:
-			draw_rect(Rect2(x0 + k * 12.0, fy - 4, 7, 6), Color(1, 1, 1, 0.9))
+			Arte.caixa(self, Rect2(x0 + k * 12.0, fy - 4, 7, 6), Color(1, 1, 1, 0.9))
 
 
 func _draw_static(st: Dictionary) -> void:
 	var fy: float = FLOORS[int(st["floor"])]
 	var x := float(st["x"])
 	var size := STATIC_SIZES[int(st["kind"])]
-	draw_circle(Vector2(x, fy + 2.0), 22.0, Color(0, 0, 0, 0.1))
+	Arte.bola(self, Vector2(x, fy + 2.0), 22.0, Color(0, 0, 0, 0.1))
 	Gfx.glow(self, Vector2(x, fy - size.y * 0.5), size.x * 0.9, Color(1.0, 0.1, 0.15, 0.22), 4)
 	_hazard_tape(x, fy, size.x + 30.0)
 	_warn(x, fy - size.y - 30.0)
@@ -657,20 +680,20 @@ func _draw_static(st: Dictionary) -> void:
 		0:  # banco
 			Gfx.panel(self, Rect2(x - 45, fy - 32, 90, 12), Color(0.55, 0.36, 0.22), 4.0)
 			Gfx.panel(self, Rect2(x - 45, fy - 22, 90, 10), Color(0.7, 0.48, 0.3), 4.0)
-			draw_rect(Rect2(x - 40, fy - 14, 8, 14), Color(0.3, 0.3, 0.38))
-			draw_rect(Rect2(x + 32, fy - 14, 8, 14), Color(0.3, 0.3, 0.38))
+			Arte.caixa(self, Rect2(x - 40, fy - 14, 8, 14), Color(0.3, 0.3, 0.38))
+			Arte.caixa(self, Rect2(x + 32, fy - 14, 8, 14), Color(0.3, 0.3, 0.38))
 		1:  # planta
 			Gfx.panel(self, Rect2(x - 16, fy - 20, 32, 20), Color(0.8, 0.45, 0.3), 5.0)
 			for k in 5:
 				var a := -PI / 2.0 + (k - 2) * 0.5
-				draw_circle(Vector2(x, fy - 24) + Vector2(cos(a), sin(a)) * 18.0, 11.0, Color(0.3, 0.7, 0.35))
-			draw_circle(Vector2(x, fy - 34), 12.0, Color(0.4, 0.8, 0.4))
+				Arte.bola(self, Vector2(x, fy - 24) + Vector2(cos(a), sin(a)) * 18.0, 11.0, Color(0.3, 0.7, 0.35))
+			Arte.bola(self, Vector2(x, fy - 34), 12.0, Color(0.4, 0.8, 0.4))
 		2:  # placa de piso molhado
-			draw_colored_polygon(PackedVector2Array([Vector2(x - 18, fy), Vector2(x + 18, fy), Vector2(x + 8, fy - 40), Vector2(x - 8, fy - 40)]), Color(1.0, 0.85, 0.2))
-			draw_line(Vector2(x - 8, fy - 22), Vector2(x + 8, fy - 22), Color(0.2, 0.15, 0.1), 3.0)
+			Arte.poli(self, PackedVector2Array([Vector2(x - 18, fy), Vector2(x + 18, fy), Vector2(x + 8, fy - 40), Vector2(x - 8, fy - 40)]), Color(1.0, 0.85, 0.2))
+			Arte.linha(self, Vector2(x - 8, fy - 22), Vector2(x + 8, fy - 22), Color(0.2, 0.15, 0.1), 3.0)
 		_:  # lixeira
 			Gfx.panel(self, Rect2(x - 17, fy - 44, 34, 44), Color(0.4, 0.6, 0.5), 6.0, 2.0, Color(0.25, 0.4, 0.33))
-			draw_rect(Rect2(x - 20, fy - 48, 40, 6), Color(0.3, 0.48, 0.4))
+			Arte.caixa(self, Rect2(x - 20, fy - 48, 40, 6), Color(0.3, 0.48, 0.4))
 
 
 func _draw_item(it: Dictionary) -> void:
@@ -685,10 +708,10 @@ func _draw_item(it: Dictionary) -> void:
 	Gfx.glow(self, p + Vector2(0, -8), 44.0, Color(halo.r, halo.g, halo.b, 0.5), 5)
 	for k in 8:
 		var a := time * 1.5 + k * TAU / 8.0
-		draw_line(p + Vector2(0, -8) + Vector2(cos(a), sin(a)) * 26.0, p + Vector2(0, -8) + Vector2(cos(a), sin(a)) * 36.0, Color(halo.r, halo.g, halo.b, 0.8), 3.0, true)
+		Arte.linha(self, p + Vector2(0, -8) + Vector2(cos(a), sin(a)) * 26.0, p + Vector2(0, -8) + Vector2(cos(a), sin(a)) * 36.0, Color(halo.r, halo.g, halo.b, 0.8), 3.0, true)
 	if coffee:
 		Gfx.panel(self, Rect2(p.x - 11, p.y - 16, 22, 26), Color(1, 1, 1), 5.0, 3.0, Color(0.15, 0.7, 0.9))
-		draw_rect(Rect2(p.x - 11, p.y - 6, 22, 9), Color(0.15, 0.7, 0.9))
+		Arte.caixa(self, Rect2(p.x - 11, p.y - 6, 22, 9), Color(0.15, 0.7, 0.9))
 		Gfx.text(self, "TURBO", p + Vector2(0, -34), 13, Color(0.1, 0.5, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 3, Color(1, 1, 1, 0.9))
 	else:
 		draw_arc(p + Vector2(0, -12), 8.0, PI, TAU, 8, Color(0.8, 0.55, 0.0), 3.0)
@@ -698,8 +721,8 @@ func _draw_item(it: Dictionary) -> void:
 	for k in 3:
 		var sp := p + Vector2(cos(time * 2.0 + k * 2.1) * 22.0, -8.0 + sin(time * 2.6 + k * 1.7) * 18.0)
 		var sz := 3.0 + sin(time * 6.0 + k) * 1.5
-		draw_line(sp + Vector2(-sz, 0), sp + Vector2(sz, 0), Color.WHITE, 2.0)
-		draw_line(sp + Vector2(0, -sz), sp + Vector2(0, sz), Color.WHITE, 2.0)
+		Arte.linha(self, sp + Vector2(-sz, 0), sp + Vector2(sz, 0), Color.WHITE, 2.0)
+		Arte.linha(self, sp + Vector2(0, -sz), sp + Vector2(0, sz), Color.WHITE, 2.0)
 
 
 func _draw_cart(c: Dictionary) -> void:
@@ -708,18 +731,18 @@ func _draw_cart(c: Dictionary) -> void:
 	var d := float(c["dir"])
 	Gfx.glow(self, Vector2(x, fy - 30.0), 60.0, Color(1.0, 0.1, 0.15, 0.25), 4)
 	_warn(x, fy - 92.0)
-	draw_circle(Vector2(x, fy), 30.0, Color(0, 0, 0, 0.1))
+	Arte.bola(self, Vector2(x, fy), 30.0, Color(0, 0, 0, 0.1))
 	Gfx.panel(self, Rect2(x - 32, fy - 48, 64, 26), Color(0.78, 0.8, 0.88), 5.0, 2.0, Color(0.45, 0.48, 0.6))
 	for k in 5:
-		draw_line(Vector2(x - 26 + k * 13, fy - 46), Vector2(x - 26 + k * 13, fy - 24), Color(0.5, 0.52, 0.65), 1.5)
-	draw_line(Vector2(x - d * 32, fy - 48), Vector2(x - d * 42, fy - 66), Color(0.4, 0.42, 0.55), 4.0, true)
-	draw_line(Vector2(x - d * 42, fy - 66), Vector2(x - d * 30, fy - 68), Color(0.4, 0.42, 0.55), 4.0, true)
-	draw_circle(Vector2(x - 18, fy - 12), 8.0, Color(0.2, 0.2, 0.28))
-	draw_circle(Vector2(x + 18, fy - 12), 8.0, Color(0.2, 0.2, 0.28))
-	draw_circle(Vector2(x - 18, fy - 12), 3.0, Color(0.8, 0.8, 0.85))
-	draw_circle(Vector2(x + 18, fy - 12), 3.0, Color(0.8, 0.8, 0.85))
-	draw_circle(Vector2(x - 8, fy - 54), 9.0, Color(1.0, 0.6, 0.2))
-	draw_circle(Vector2(x + 12, fy - 52), 8.0, Color(0.4, 0.8, 0.5))
+		Arte.linha(self, Vector2(x - 26 + k * 13, fy - 46), Vector2(x - 26 + k * 13, fy - 24), Color(0.5, 0.52, 0.65), 1.5)
+	Arte.linha(self, Vector2(x - d * 32, fy - 48), Vector2(x - d * 42, fy - 66), Color(0.4, 0.42, 0.55), 4.0, true)
+	Arte.linha(self, Vector2(x - d * 42, fy - 66), Vector2(x - d * 30, fy - 68), Color(0.4, 0.42, 0.55), 4.0, true)
+	Arte.bola(self, Vector2(x - 18, fy - 12), 8.0, Color(0.2, 0.2, 0.28))
+	Arte.bola(self, Vector2(x + 18, fy - 12), 8.0, Color(0.2, 0.2, 0.28))
+	Arte.bola(self, Vector2(x - 18, fy - 12), 3.0, Color(0.8, 0.8, 0.85))
+	Arte.bola(self, Vector2(x + 18, fy - 12), 3.0, Color(0.8, 0.8, 0.85))
+	Arte.bola(self, Vector2(x - 8, fy - 54), 9.0, Color(1.0, 0.6, 0.2))
+	Arte.bola(self, Vector2(x + 12, fy - 52), 8.0, Color(0.4, 0.8, 0.5))
 
 
 func _draw_ball(bl: Dictionary) -> void:
@@ -728,8 +751,8 @@ func _draw_ball(bl: Dictionary) -> void:
 	var p := Vector2(float(bl["x"]), fy - 16.0 - h)
 	Gfx.glow(self, p, 40.0, Color(1.0, 0.1, 0.15, 0.3), 4)
 	_warn(p.x, minf(p.y - 36.0, fy - 120.0))
-	draw_circle(Vector2(p.x, fy), maxf(4.0, 16.0 - h * 0.05), Color(0, 0, 0, 0.15))
-	draw_circle(p, 16.0, Color(1.0, 0.95, 0.9))
+	Arte.bola(self, Vector2(p.x, fy), maxf(4.0, 16.0 - h * 0.05), Color(0, 0, 0, 0.15))
+	Arte.bola(self, p, 16.0, Color(1.0, 0.95, 0.9))
 	var rot := time * 6.0 * float(bl["dir"])
 	var cols := [Color(1.0, 0.35, 0.4), Color(0.3, 0.7, 1.0), Color(1.0, 0.85, 0.3)]
 	for k in 3:
@@ -737,8 +760,8 @@ func _draw_ball(bl: Dictionary) -> void:
 		for j in 7:
 			var a := rot + k * TAU / 3.0 + j * (PI / 3.0 / 6.0)
 			pts.append(p + Vector2(cos(a), sin(a)) * 16.0)
-		draw_colored_polygon(pts, cols[k])
-	draw_circle(p + Vector2(-5, -6), 4.0, Color(1, 1, 1, 0.6))
+		Arte.poli(self, pts, cols[k])
+	Arte.bola(self, p + Vector2(-5, -6), 4.0, Color(1, 1, 1, 0.6))
 
 
 func _draw_hints() -> void:
@@ -753,7 +776,7 @@ func _draw_hints() -> void:
 		var pts := PackedVector2Array([
 			Vector2(x, y - 14 * dir), Vector2(x - 16, y + 8 * dir), Vector2(x + 16, y + 8 * dir)
 		])
-		draw_colored_polygon(pts, Color(1.0, 0.35, 0.5, 0.9))
+		Arte.poli(self, pts, Color(1.0, 0.35, 0.5, 0.9))
 
 
 func _draw_characters() -> void:
@@ -761,7 +784,7 @@ func _draw_characters() -> void:
 	if b_dash > 0.0:
 		for k in 3:
 			var ly := b.y - 14.0 - k * 14.0
-			draw_line(Vector2(b.x - b_dash_dir * 24.0, ly), Vector2(b.x - b_dash_dir * (60.0 + k * 10.0), ly), Color(1, 1, 1, 0.7), 3.0, true)
+			Arte.linha(self, Vector2(b.x - b_dash_dir * 24.0, ly), Vector2(b.x - b_dash_dir * (60.0 + k * 10.0), ly), Color(1, 1, 1, 0.7), 3.0, true)
 	Chars.baby(self, bp, b.facing, b.anim + time * (4.0 if caught_t > 0.0 else 0.0), 1.0, b.moving)
 	var visible_now := m_inv <= 0.0 or fmod(time * 12.0, 2.0) < 1.0
 	if visible_now:
@@ -773,12 +796,12 @@ func _draw_characters() -> void:
 		for k in 3:
 			var a := time * 6.0 + k * TAU / 3.0
 			var sp := Vector2(m.x, m.y - m_jh - 130.0) + Vector2(cos(a) * 22.0, sin(a) * 6.0)
-			draw_circle(sp, 4.5, Color(1.0, 0.9, 0.3))
+			Arte.bola(self, sp, 4.5, Color(1.0, 0.9, 0.3))
 	if caught_t > 0.0:
 		var hp := Vector2((m.x + b.x) * 0.5, b.y - 150.0 + sin(time * 8.0) * 4.0)
-		draw_circle(hp + Vector2(-6, 0), 8.0, Color(1.0, 0.35, 0.5))
-		draw_circle(hp + Vector2(6, 0), 8.0, Color(1.0, 0.35, 0.5))
-		draw_colored_polygon(PackedVector2Array([hp + Vector2(-13, 4), hp + Vector2(13, 4), hp + Vector2(0, 22)]), Color(1.0, 0.35, 0.5))
+		Arte.bola(self, hp + Vector2(-6, 0), 8.0, Color(1.0, 0.35, 0.5))
+		Arte.bola(self, hp + Vector2(6, 0), 8.0, Color(1.0, 0.35, 0.5))
+		Arte.poli(self, PackedVector2Array([hp + Vector2(-13, 4), hp + Vector2(13, 4), hp + Vector2(0, 22)]), Color(1.0, 0.35, 0.5))
 
 
 ## Seta na borda da tela apontando para o lado onde o bebê está.
@@ -791,10 +814,10 @@ func _draw_offscreen_arrow() -> void:
 	var d := -1.0 if left else 1.0
 	var pulse := 1.0 + sin(time * 6.0) * 0.08
 	Gfx.glow(self, Vector2(x, y), 56.0, Color(1.0, 0.45, 0.6, 0.35), 4)
-	draw_circle(Vector2(x, y), 34.0 * pulse, Color(1, 1, 1, 0.92))
+	Arte.bola(self, Vector2(x, y), 34.0 * pulse, Color(1, 1, 1, 0.92))
 	draw_arc(Vector2(x, y), 34.0 * pulse, 0.0, TAU, 28, Color(1.0, 0.45, 0.6), 4.0)
 	Chars.baby(self, Vector2(x, y + 24.0), 1.0, 0.0, 0.7, false)
-	draw_colored_polygon(
+	Arte.poli(self, 
 		PackedVector2Array([Vector2(x + d * 54.0, y), Vector2(x + d * 38.0, y - 12.0), Vector2(x + d * 38.0, y + 12.0)]),
 		Color(1.0, 0.45, 0.6)
 	)
@@ -816,13 +839,13 @@ func _draw_minimap() -> void:
 	var sx := (r.size.x - 16.0) / WORLD_W
 	for f in 3:
 		var y := r.position.y + 9.0 + (2 - f) * 11.0
-		draw_line(Vector2(r.position.x + 8, y), Vector2(r.end.x - 8, y), Color(1, 1, 1, 0.25), 1.0)
+		Arte.linha(self, Vector2(r.position.x + 8, y), Vector2(r.end.x - 8, y), Color(1, 1, 1, 0.25), 1.0)
 	# janela visível
-	draw_rect(Rect2(r.position.x + 8 + cam * sx, r.position.y + 2, 1280.0 * sx, r.size.y - 4), Color(1, 1, 1, 0.12))
-	draw_circle(Vector2(r.position.x + 8 + CENTER_X * sx, r.position.y + 20), 2.5, Color(0.7, 0.9, 1.0))
+	Arte.caixa(self, Rect2(r.position.x + 8 + cam * sx, r.position.y + 2, 1280.0 * sx, r.size.y - 4), Color(1, 1, 1, 0.12))
+	Arte.bola(self, Vector2(r.position.x + 8 + CENTER_X * sx, r.position.y + 20), 2.5, Color(0.7, 0.9, 1.0))
 	var by := r.position.y + 9.0 + (2 - b.floor_i) * 11.0
 	if b.riding:
 		by = r.position.y + 9.0 + (2 - (b.y - FLOORS[0]) / (FLOORS[2] - FLOORS[0]) * 2.0) * 11.0
-	draw_circle(Vector2(r.position.x + 8 + b.x * sx, by), 4.5, Color(0.45, 0.75, 1.0))
+	Arte.bola(self, Vector2(r.position.x + 8 + b.x * sx, by), 4.5, Color(0.45, 0.75, 1.0))
 	var my := r.position.y + 9.0 + (2 - m.floor_i) * 11.0
-	draw_circle(Vector2(r.position.x + 8 + m.x * sx, my), 4.5, Color(1.0, 0.4, 0.55))
+	Arte.bola(self, Vector2(r.position.x + 8 + m.x * sx, my), 4.5, Color(1.0, 0.4, 0.55))

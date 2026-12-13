@@ -138,6 +138,10 @@ func configure() -> void:
 	accent = Color(1.0, 0.65, 0.15)
 	touch_actions = ["left", "right", "up", "down", "action", "special"]
 	touch_labels = {"action": "ATIRAR", "special": "CHUVA"}
+	musica = "propria"
+	vinheta = 0.3
+	luz_cor = Color(1, 1, 1, 0)
+	particulas = ""
 
 
 func setup() -> void:
@@ -418,7 +422,7 @@ func _update_water() -> void:
 ## Melodia suave de fundo, mais aguda ou grave conforme a região.
 func _play_music(delta: float) -> void:
 	note_t -= delta
-	if note_t > 0.0:
+	if not Game.musica_ligada or note_t > 0.0:
 		return
 	var fighting := not boss.is_empty()
 	note_t = 0.17 if fighting else 0.27

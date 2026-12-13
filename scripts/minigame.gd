@@ -30,6 +30,13 @@ var _hud_canvas: Control
 var _fx_canvas: Node2D
 var _over_time: float = 0.0
 var _mouse_fire: bool = false
+## Acabamento de tela: vinheta, luz do canto e partículas ("", "poeira", "folhas", "brilhos", "vagalumes").
+var vinheta: float = 0.42
+var luz_cor: Color = Color(1.0, 0.9, 0.65, 0.10)
+var particulas: String = "poeira"
+var musica: String = ""
+var _amb_canvas: Control
+var _luz_canvas: Control
 var _parts: Array[Dictionary] = []
 var _pops: Array[Dictionary] = []
 
@@ -48,10 +55,81 @@ func tick(_delta: float) -> void:
 	pass
 
 
+# ----------------------------------------------------------------- acabamento
+
+## Camada entre o jogo e o placar, fixa na tela (não anda com a câmera).
+func _criar_ambiente() -> void:
+	var camada := CanvasLayer.new()
+	camada.layer = 4
+	add_child(camada)
+	_amb_canvas = Control.new()
+	_amb_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_amb_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	camada.add_child(_amb_canvas)
+	_amb_canvas.draw.connect(_draw_vinheta)
+	_luz_canvas = Control.new()
+	_luz_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_luz_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var soma := CanvasItemMaterial.new()
+	soma.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_luz_canvas.material = soma
+	camada.add_child(_luz_canvas)
+	_luz_canvas.draw.connect(_draw_luzes)
+
+
+func _draw_vinheta() -> void:
+	if vinheta > 0.0:
+		_amb_canvas.draw_texture_rect(Arte.vinheta(), Rect2(Vector2.ZERO, SCREEN), false, Color(1, 1, 1, vinheta))
+	if particulas != "folhas":
+		return
+	for i in 14:
+		var p := Vector2(
+			fposmod(i * 211.0 - time * (26.0 + i % 4 * 9.0), 1340.0) - 30.0,
+			fposmod(i * 131.0 + time * (30.0 + i % 3 * 12.0), 760.0) - 20.0
+		)
+		_amb_canvas.draw_set_transform(p, sin(time * 2.0 + i) * 1.4, Vector2.ONE)
+		var cor: Color = [Color(0.55, 0.8, 0.3, 0.85), Color(0.95, 0.75, 0.25, 0.85), Color(0.35, 0.65, 0.3, 0.85)][i % 3]
+		RioArte.elipse(_amb_canvas, Vector2.ZERO, 7.0, 3.0, cor)
+		_amb_canvas.draw_set_transform(Vector2.ZERO)
+
+
+func _draw_luzes() -> void:
+	if luz_cor.a > 0.0:
+		RioArte.brilho(_luz_canvas, Vector2(90, 20), 640.0, luz_cor)
+	for i in 30:
+		var a := maxf(0.0, sin(time * (0.8 + i % 5 * 0.23) + i * 1.9))
+		match particulas:
+			"poeira":
+				var p := Vector2(
+					fposmod(i * 173.0 + time * (7.0 + i % 4 * 3.0), 1300.0) - 10.0,
+					fposmod(i * 97.0 - time * (6.0 + i % 3 * 4.0), 720.0)
+				)
+				RioArte.brilho(_luz_canvas, p, 4.0 + i % 3 * 2.0, Color(1.0, 0.95, 0.75, 0.35 * a))
+			"brilhos":
+				var p := Vector2(fposmod(i * 313.0, 1280.0), fposmod(i * 179.0, 660.0) + 40.0)
+				var b := pow(a, 8.0)
+				if b > 0.05:
+					_luz_canvas.draw_line(p - Vector2(7 * b, 0), p + Vector2(7 * b, 0), Color(1, 1, 1, b), 1.5, true)
+					_luz_canvas.draw_line(p - Vector2(0, 7 * b), p + Vector2(0, 7 * b), Color(1, 1, 1, b), 1.5, true)
+					RioArte.brilho(_luz_canvas, p, 9.0, Color(0.8, 0.95, 1.0, b * 0.7))
+			"vagalumes":
+				var p := Vector2(
+					fposmod(i * 211.0 + sin(time * 0.6 + i) * 70.0, 1280.0),
+					fposmod(i * 89.0 + cos(time * 0.8 + i * 2.0) * 45.0, 600.0) + 80.0
+				)
+				RioArte.brilho(_luz_canvas, p, 14.0, Color(0.75, 1.0, 0.3, 0.3 + 0.6 * a))
+
+
 # ---------------------------------------------------------------------- ciclo
 
 func _ready() -> void:
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	musica = game_id
 	configure()
+	if musica == "":
+		musica = game_id
+	Game.tocar_musica(musica)
+	_criar_ambiente()
 	_fx_canvas = Node2D.new()
 	_fx_canvas.z_index = 100
 	add_child(_fx_canvas)
@@ -83,6 +161,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	_fx_canvas.queue_redraw()
 	_hud_canvas.queue_redraw()
+	_amb_canvas.queue_redraw()
+	_luz_canvas.queue_redraw()
 
 
 ## Atirar: tecla de ação, botão na tela ou botão esquerdo do mouse.
@@ -128,6 +208,7 @@ func end_game(title: String = "FIM DE JOGO", sub: String = "") -> void:
 	over_title = title
 	over_sub = sub
 	new_record = Game.submit_score(game_id, score)
+	Game.tocar_musica("")
 	Game.sfx("lose")
 
 

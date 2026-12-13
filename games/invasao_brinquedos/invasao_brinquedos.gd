@@ -43,6 +43,7 @@ var lives: int = 3
 var energy: float = 100.0
 var fire_cd: float = 0.0
 var inv: float = 0.0
+var fundo: SubViewport
 var dead_t: float = 0.0
 var clear_t: float = 0.0
 var march_x: float = 250.0
@@ -56,6 +57,7 @@ var boss_max: int = 1
 
 
 func configure() -> void:
+	luz_cor = Color(0.55, 0.65, 1.0, 0.11)
 	game_id = "brinquedos"
 	accent = Color(1.0, 0.8, 0.25)
 	touch_actions = ["left", "right", "action"]
@@ -63,6 +65,7 @@ func configure() -> void:
 
 
 func setup() -> void:
+	fundo = Arte.assar(self, _draw_room)
 	start_wave()
 
 
@@ -551,14 +554,18 @@ func _lose_life(msg: String) -> void:
 # ------------------------------------------------------------------- desenho
 
 func _draw() -> void:
-	_draw_room()
+	draw_texture(fundo.get_texture(), Vector2.ZERO)
+	for k in 7:
+		var tw := 0.5 + 0.5 * sin(time * 2.0 + k)
+		draw_circle(Vector2(930 + k * 31.0, 150 + (k * 47) % 190), 1.5 + tw, Color(1, 1, 1, 0.8))
+	_draw_varal()
 	if pat == Pat.TRAIN:
 		for row in 9:
 			var y := 118.0 + row * RAIL_DROP
-			draw_line(Vector2(30, y), Vector2(1250, y), Color(0.8, 0.65, 0.45, 0.22), 4.0)
+			Arte.linha(self, Vector2(30, y), Vector2(1250, y), Color(0.8, 0.65, 0.45, 0.22), 4.0)
 	for e in enemies:
 		if int(e["kind"]) == 9:
-			draw_line(Vector2(float(e["x"]), 0), Vector2(float(e["x"]), float(e["y"])), Color(1, 1, 1, 0.4), 2.0)
+			Arte.linha(self, Vector2(float(e["x"]), 0), Vector2(float(e["x"]), float(e["y"])), Color(1, 1, 1, 0.4), 2.0)
 	for e in enemies:
 		_draw_enemy(e)
 	for bl in balls:
@@ -568,38 +575,81 @@ func _draw() -> void:
 	_draw_status()
 
 
-func _draw_room() -> void:
-	Gfx.vgrad(self, Rect2(0, 0, 1280, 700), Color(0.2, 0.15, 0.4), Color(0.38, 0.25, 0.5))
+func _draw_room(ci: CanvasItem) -> void:
+	Gfx.vgrad(ci, Rect2(0, 0, 1280, 700), Color(0.2, 0.15, 0.4), Color(0.38, 0.25, 0.5))
+	# papel de parede listrado, com estrelinhas
+	for k in 16:
+		ci.draw_rect(Rect2(k * 82.0, 0, 38, 690), Color(0.55, 0.4, 0.85, 0.09))
+	Arte.textura(ci, Rect2(0, 0, 1280, 690), "tecido", 0.22)
+	for k in 46:
+		var e := Vector2(fposmod(k * 283.0, 1260.0) + 10.0, fposmod(k * 157.0, 520.0) + 60.0)
+		var pts := PackedVector2Array()
+		for i in 10:
+			pts.append(e + Vector2.from_angle(i * TAU / 10.0 - PI / 2.0) * (7.0 if i % 2 == 0 else 3.0))
+		ci.draw_colored_polygon(pts, Color(1.0, 0.9, 0.6, 0.13))
+	# armário e estante na penumbra
+	Gfx.panel(ci, Rect2(190, 540, 210, 150), Color(0.17, 0.11, 0.3), 10.0, 3.0, Color(0.26, 0.18, 0.42), 12.0)
+	for k in 2:
+		Gfx.panel(ci, Rect2(204, 556 + k * 66, 182, 54), Color(0.21, 0.14, 0.36), 7.0)
+		ci.draw_circle(Vector2(295, 583 + k * 66), 6.0, Color(0.6, 0.5, 0.35))
+	Gfx.panel(ci, Rect2(820, 590, 300, 14), Color(0.3, 0.2, 0.34), 4.0, 0.0, Color.WHITE, 10.0)
+	for k in 11:
+		var h := 40.0 + float((k * 37) % 34)
+		var cor := Color.from_hsv(fposmod(k * 0.17, 1.0), 0.45, 0.42)
+		Gfx.panel(ci, Rect2(836 + k * 25.0, 590 - h, 20, h), cor, 3.0)
 	# papel de parede de bolinhas
 	for r in 8:
 		for c in 14:
 			var o := 45.0 if r % 2 == 0 else 0.0
-			draw_circle(Vector2(c * 100.0 + o, 60.0 + r * 85.0), 5.0, Color(1, 1, 1, 0.05))
+			Arte.bola(ci, Vector2(c * 100.0 + o, 60.0 + r * 85.0), 5.0, Color(1, 1, 1, 0.05))
+	# luar entrando pela janela
+	Arte.facho(ci, Vector2(1020, 250), 100.0, Vector2(720, 700), 230.0, Color(0.7, 0.78, 1.0, 0.2))
 	# janela com lua
-	Gfx.panel(self, Rect2(900, 120, 240, 260), Color(0.08, 0.1, 0.3), 14.0, 8.0, Color(0.9, 0.8, 0.65), 14.0)
-	Gfx.glow(self, Vector2(1000, 210), 70.0, Color(1.0, 0.97, 0.8, 0.3), 5)
-	draw_circle(Vector2(1000, 210), 30.0, Color(1.0, 0.97, 0.82))
-	draw_circle(Vector2(990, 200), 8.0, Color(0.9, 0.88, 0.7))
-	for k in 7:
-		var tw := 0.5 + 0.5 * sin(time * 2.0 + k)
-		draw_circle(Vector2(930 + k * 31.0, 150 + (k * 47) % 190), 1.5 + tw, Color(1, 1, 1, 0.8))
-	draw_line(Vector2(1020, 120), Vector2(1020, 380), Color(0.9, 0.8, 0.65), 6.0)
-	draw_line(Vector2(900, 250), Vector2(1140, 250), Color(0.9, 0.8, 0.65), 6.0)
+	Gfx.panel(ci, Rect2(900, 120, 240, 260), Color(0.08, 0.1, 0.3), 14.0, 8.0, Color(0.9, 0.8, 0.65), 14.0)
+	Gfx.glow(ci, Vector2(1000, 210), 70.0, Color(1.0, 0.97, 0.8, 0.3), 5)
+	Arte.bola(ci, Vector2(1000, 210), 30.0, Color(1.0, 0.97, 0.82))
+	Arte.bola(ci, Vector2(990, 200), 8.0, Color(0.9, 0.88, 0.7))
+	Arte.linha(ci, Vector2(1020, 120), Vector2(1020, 380), Color(0.9, 0.8, 0.65), 6.0)
+	Arte.linha(ci, Vector2(900, 250), Vector2(1140, 250), Color(0.9, 0.8, 0.65), 6.0)
+	# cortinas
+	for lado: float in [-1.0, 1.0]:
+		var x := 1020.0 + lado * 132.0
+		for k in 3:
+			var dx := lado * k * 15.0
+			Arte.linha(ci, Vector2(x + dx, 104), Vector2(x + dx + lado * (8.0 + k * 6.0), 400), Color(0.66, 0.2, 0.36), 22.0)
+		Arte.linha(ci, Vector2(x - lado * 4.0, 300), Vector2(x + lado * 40.0, 296), Color(1.0, 0.82, 0.4), 8.0)
+	Arte.linha(ci, Vector2(860, 102), Vector2(1180, 102), Color(0.75, 0.55, 0.32), 10.0)
 	# chão de madeira
-	Gfx.vgrad(self, Rect2(0, 690, 1280, 30), Color(0.62, 0.4, 0.25), Color(0.42, 0.26, 0.17))
-	draw_rect(Rect2(0, 688, 1280, 4), Color(0.8, 0.6, 0.4))
+	Gfx.vgrad(ci, Rect2(0, 690, 1280, 30), Color(0.62, 0.4, 0.25), Color(0.42, 0.26, 0.17))
+	Arte.textura(ci, Rect2(0, 690, 1280, 30), "madeira", 0.9)
+	Arte.caixa(ci, Rect2(0, 688, 1280, 4), Color(0.8, 0.6, 0.4))
 	for k in 12:
-		draw_line(Vector2(k * 110.0, 692), Vector2(k * 110.0 + 20.0, 720), Color(0, 0, 0, 0.25), 2.0)
+		Arte.linha(ci, Vector2(k * 110.0, 692), Vector2(k * 110.0 + 20.0, 720), Color(0, 0, 0, 0.25), 2.0)
 	# blocos de brinquedo
-	_draw_block(Vector2(70, 688), "A", Color(1.0, 0.45, 0.5))
-	_draw_block(Vector2(122, 688), "B", Color(0.4, 0.75, 1.0))
-	_draw_block(Vector2(96, 636), "C", Color(1.0, 0.85, 0.35))
-	_draw_block(Vector2(1190, 688), "1", Color(0.5, 0.85, 0.55))
+	_draw_block(ci, Vector2(70, 688), "A", Color(1.0, 0.45, 0.5))
+	_draw_block(ci, Vector2(122, 688), "B", Color(0.4, 0.75, 1.0))
+	_draw_block(ci, Vector2(96, 636), "C", Color(1.0, 0.85, 0.35))
+	_draw_block(ci, Vector2(1190, 688), "1", Color(0.5, 0.85, 0.55))
 
 
-func _draw_block(base: Vector2, letter: String, col: Color) -> void:
-	Gfx.panel(self, Rect2(base.x - 24, base.y - 48, 48, 48), col, 6.0, 2.0, col.darkened(0.3), 6.0)
-	Gfx.text(self, letter, base + Vector2(0, -14), 30, Color(1, 1, 1, 0.9))
+## Varal de luzinhas piscando no alto do quarto.
+func _draw_varal() -> void:
+	var fio := PackedVector2Array()
+	for i in 65:
+		var x := i * 20.0
+		fio.append(Vector2(x, 100.0 + absf(sin(x * PI / 320.0)) * 18.0))
+	draw_polyline(fio, Color(0.1, 0.07, 0.18, 0.8), 2.0, true)
+	for i in range(2, 64, 4):
+		var p := fio[i] + Vector2(0, 7)
+		var cor := Color.from_hsv(fposmod(i * 0.11, 1.0), 0.45, 1.0)
+		var a := 0.55 + 0.45 * sin(time * 2.0 + i)
+		RioArte.brilho(self, p, 22.0, Color(cor.r, cor.g, cor.b, 0.45 * a))
+		RioArte.elipse(self, p, 3.5, 5.5, cor.darkened(0.35 * (1.0 - a)))
+
+
+func _draw_block(ci: CanvasItem, base: Vector2, letter: String, col: Color) -> void:
+	Gfx.panel(ci, Rect2(base.x - 24, base.y - 48, 48, 48), col, 6.0, 2.0, col.darkened(0.3), 6.0)
+	Gfx.text(ci, letter, base + Vector2(0, -14), 30, Color(1, 1, 1, 0.9))
 
 
 func _draw_enemy(e: Dictionary) -> void:
@@ -649,16 +699,16 @@ func _draw_player() -> void:
 	if inv > 0.0 and fmod(time * 12.0, 2.0) < 1.0:
 		return
 	var y := PLAYER_Y
-	draw_circle(Vector2(px, y + 12.0), 34.0, Color(0, 0, 0, 0.18))
+	Arte.bola(self, Vector2(px, y + 12.0), 34.0, Color(0, 0, 0, 0.18))
 	Gfx.panel(self, Rect2(px - 11, y - 52, 22, 28), Color(0.95, 0.4, 0.45), 6.0, 2.0, Color(0.7, 0.2, 0.3))
-	draw_circle(Vector2(px, y - 54), 8.0, Color(1.0, 0.85, 0.3))
+	Arte.bola(self, Vector2(px, y - 54), 8.0, Color(1.0, 0.85, 0.3))
 	Gfx.panel(self, Rect2(px - 36, y - 28, 72, 30), Color(0.35, 0.6, 1.0), 10.0, 3.0, Color(0.2, 0.35, 0.75), 8.0)
 	Gfx.vgrad(self, Rect2(px - 30, y - 25, 60, 10), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0.0))
-	draw_circle(Vector2(px, y - 12), 6.0, Color(1.0, 0.85, 0.3))
+	Arte.bola(self, Vector2(px, y - 12), 6.0, Color(1.0, 0.85, 0.3))
 	for s in [-1.0, 1.0]:
 		var wp := Vector2(px + s * 24.0, y + 4.0)
-		draw_circle(wp, 11.0, Color(0.15, 0.15, 0.22))
-		draw_circle(wp, 5.0, Color(0.85, 0.85, 0.9))
+		Arte.bola(self, wp, 11.0, Color(0.15, 0.15, 0.22))
+		Arte.bola(self, wp, 5.0, Color(0.85, 0.85, 0.9))
 	Gfx.glow(self, Vector2(px, y - 56), 30.0, Color(1.0, 0.9, 0.4, 0.25), 3)
 
 

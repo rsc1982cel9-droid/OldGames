@@ -2,6 +2,7 @@ class_name Gfx
 ## Helpers de desenho 2D: painéis arredondados com sombra, gradientes, brilho e texto.
 
 static var _sb: StyleBoxFlat = StyleBoxFlat.new()
+static var _luz: StyleBoxFlat = StyleBoxFlat.new()
 
 
 static func font() -> Font:
@@ -26,6 +27,16 @@ static func panel(
 	_sb.shadow_offset = Vector2(0, shadow * 0.4)
 	_sb.anti_aliasing = true
 	ci.draw_style_box(_sb, rect)
+	if color.a < 0.85 or rect.size.x < 14.0 or rect.size.y < 14.0:
+		return
+	var borda := border_w + 1.0
+	_luz.anti_aliasing = true
+	_luz.set_corner_radius_all(int(maxf(0.0, radius - borda)))
+	_luz.bg_color = Color(1, 1, 1, 0.17)
+	ci.draw_style_box(_luz, Rect2(rect.position + Vector2(borda + 1.0, borda), Vector2(rect.size.x - borda * 2.0 - 2.0, rect.size.y * 0.34)))
+	_luz.bg_color = Color(0, 0, 0, 0.12)
+	var h := rect.size.y * 0.28
+	ci.draw_style_box(_luz, Rect2(rect.position + Vector2(borda, rect.size.y - h - borda), Vector2(rect.size.x - borda * 2.0, h)))
 
 
 static func vgrad(ci: CanvasItem, rect: Rect2, top: Color, bottom: Color) -> void:

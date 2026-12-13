@@ -15,6 +15,7 @@ var _time: float = 0.0
 
 func _ready() -> void:
 	set_process(true)
+	Game.tocar_musica("menu")
 
 
 func _process(delta: float) -> void:
@@ -66,7 +67,7 @@ func _draw() -> void:
 	Gfx.text(self, "clássicos reinventados", Vector2(640, 134), 22, Color(0.75, 0.8, 1.0))
 	for i in Game.games.size():
 		_draw_card(i)
-	var hint := "Toque num jogo para começar" if Game.touch_mode else "← → ↑ ↓  escolher     Enter  jogar     Esc  voltar ao menu"
+	var hint := "Toque num jogo para começar" if Game.touch_mode else "← → ↑ ↓  escolher     Enter  jogar     Esc  voltar ao menu     M  música"
 	Gfx.text(self, hint, Vector2(640, 706), 18, Color(1, 1, 1, 0.6))
 	var ver := str(ProjectSettings.get_setting("application/config/version", ""))
 	if ver != "":
@@ -80,7 +81,7 @@ func _draw_bubbles() -> void:
 		col.a = 0.07
 		var x := fmod(i * 173.0 + _time * (8.0 + (i % 5) * 3.0), 1400.0) - 60.0
 		var y := 90.0 + fmod(i * 97.0, 560.0) + sin(_time * 0.5 + i) * 20.0
-		draw_circle(Vector2(x, y), 22.0 + (i % 4) * 14.0, col)
+		Arte.bola(self, Vector2(x, y), 22.0 + (i % 4) * 14.0, col)
 
 
 func _draw_card(i: int) -> void:
@@ -113,17 +114,17 @@ func _draw_icon(id: String, art: Rect2) -> void:
 	var k := ART_K
 	match id:
 		"bebe":
-			draw_rect(Rect2(art.position.x + 8, art.end.y - 40, art.size.x - 16, 32), Color(0, 0, 0, 0.25))
+			Arte.caixa(self, Rect2(art.position.x + 8, art.end.y - 40, art.size.x - 16, 32), Color(0, 0, 0, 0.25))
 			Chars.mother(self, c + Vector2(-55, 62) * k, 1.0, _time, 0.95 * k)
 			Chars.baby(self, c + Vector2(60, 62) * k, 1.0, _time + 0.5, 1.15 * k)
 		"sorvete":
-			draw_rect(Rect2(art.position.x + 8, art.end.y - 50, art.size.x - 16, 42), Color(0.7, 0.95, 1.0, 0.35))
+			Arte.caixa(self, Rect2(art.position.x + 8, art.end.y - 50, art.size.x - 16, 42), Color(0.7, 0.95, 1.0, 0.35))
 			Gfx.panel(self, Rect2(c + Vector2(-118, 38) * k, Vector2(80, 26) * k), Color(0.85, 0.97, 1.0), 10.0)
 			Chars.scooper(self, c + Vector2(-85, 40) * k, 1.0, _time, 0.85 * k)
-			draw_colored_polygon(PackedVector2Array([c + Vector2(40, -10) * k, c + Vector2(100, -10) * k, c + Vector2(70, 70) * k]), Color(0.85, 0.6, 0.3))
-			draw_circle(c + Vector2(70, -18) * k, 28.0 * k, Color(1.0, 0.6, 0.75))
-			draw_circle(c + Vector2(70, -50) * k, 24.0 * k, Color(0.7, 0.95, 0.85))
-			draw_circle(c + Vector2(70, -78) * k, 18.0 * k, Color(1.0, 0.95, 0.7))
+			Arte.poli(self, PackedVector2Array([c + Vector2(40, -10) * k, c + Vector2(100, -10) * k, c + Vector2(70, 70) * k]), Color(0.85, 0.6, 0.3))
+			Arte.bola(self, c + Vector2(70, -18) * k, 28.0 * k, Color(1.0, 0.6, 0.75))
+			Arte.bola(self, c + Vector2(70, -50) * k, 24.0 * k, Color(0.7, 0.95, 0.85))
+			Arte.bola(self, c + Vector2(70, -78) * k, 18.0 * k, Color(1.0, 0.95, 0.7))
 		"brinquedos":
 			Chars.duck(self, c + Vector2(-90, -35 + sin(_time * 2.0) * 4.0) * k, 1.2 * k, _time)
 			Chars.robot(self, c + Vector2(0, -35 + sin(_time * 2.0 + 1.0) * 4.0) * k, 1.3 * k, _time)
@@ -132,87 +133,87 @@ func _draw_icon(id: String, art: Rect2) -> void:
 			Chars.ball(self, c + Vector2(0, 30 - fmod(_time * 90.0, 70.0)), 6.0, Color(1.0, 0.85, 0.3))
 		"ratinho":
 			# queijo, gato espiando e o ratinho
-			draw_rect(Rect2(art.position.x + 8, art.end.y - 40, art.size.x - 16, 32), Color(0, 0, 0, 0.25))
+			Arte.caixa(self, Rect2(art.position.x + 8, art.end.y - 40, art.size.x - 16, 32), Color(0, 0, 0, 0.25))
 			draw_set_transform(c * (1.0 - k), 0.0, Vector2(k, k))
 			var cat := c + Vector2(62, 8 + sin(_time * 2.0) * 4.0)
 			var orange := Color(0.95, 0.55, 0.2)
 			for side in [-1.0, 1.0]:
-				draw_colored_polygon(PackedVector2Array([cat + Vector2(side * 46, -14), cat + Vector2(side * 38, -68), cat + Vector2(side * 8, -38)]), orange.darkened(0.3))
-			draw_circle(cat, 46.0, orange)
+				Arte.poli(self, PackedVector2Array([cat + Vector2(side * 46, -14), cat + Vector2(side * 38, -68), cat + Vector2(side * 8, -38)]), orange.darkened(0.3))
+			Arte.bola(self, cat, 46.0, orange)
 			for side in [-1.0, 1.0]:
-				draw_circle(cat + Vector2(side * 18, -8), 12.0, Color(0.75, 1.0, 0.3))
-				draw_line(cat + Vector2(side * 18, -18), cat + Vector2(side * 18, 2), Color(0.1, 0.1, 0.1), 4.0)
-				draw_line(cat + Vector2(side * 20, 16), cat + Vector2(side * 66, 10), Color(1, 1, 1, 0.7), 1.5)
-			draw_circle(cat + Vector2(0, 12), 6.0, Color(1.0, 0.5, 0.6))
+				Arte.bola(self, cat + Vector2(side * 18, -8), 12.0, Color(0.75, 1.0, 0.3))
+				Arte.linha(self, cat + Vector2(side * 18, -18), cat + Vector2(side * 18, 2), Color(0.1, 0.1, 0.1), 4.0)
+				Arte.linha(self, cat + Vector2(side * 20, 16), cat + Vector2(side * 66, 10), Color(1, 1, 1, 0.7), 1.5)
+			Arte.bola(self, cat + Vector2(0, 12), 6.0, Color(1.0, 0.5, 0.6))
 			var m := c + Vector2(-55, 42)
 			var fur := Color(0.78, 0.76, 0.82)
 			draw_arc(m + Vector2(-30, -6), 16.0, 0.4, PI, 10, Color(1.0, 0.65, 0.72), 3.0)
-			draw_circle(m, 22.0, fur)
-			draw_circle(m + Vector2(12, -30), 12.0, fur)
-			draw_circle(m + Vector2(12, -30), 7.0, Color(1.0, 0.65, 0.72))
-			draw_circle(m + Vector2(20, -10), 17.0, fur)
-			draw_circle(m + Vector2(38, -6), 4.0, Color(1.0, 0.65, 0.72))
-			draw_circle(m + Vector2(26, -15), 3.0, Color(0.1, 0.08, 0.1))
-			draw_colored_polygon(PackedVector2Array([m + Vector2(-70, 24), m + Vector2(-32, 24), m + Vector2(-32, -6)]), Color(1.0, 0.82, 0.25))
+			Arte.bola(self, m, 22.0, fur)
+			Arte.bola(self, m + Vector2(12, -30), 12.0, fur)
+			Arte.bola(self, m + Vector2(12, -30), 7.0, Color(1.0, 0.65, 0.72))
+			Arte.bola(self, m + Vector2(20, -10), 17.0, fur)
+			Arte.bola(self, m + Vector2(38, -6), 4.0, Color(1.0, 0.65, 0.72))
+			Arte.bola(self, m + Vector2(26, -15), 3.0, Color(0.1, 0.08, 0.1))
+			Arte.poli(self, PackedVector2Array([m + Vector2(-70, 24), m + Vector2(-32, 24), m + Vector2(-32, -6)]), Color(1.0, 0.82, 0.25))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		"entrega":
 			draw_set_transform(c * (1.0 - k), 0.0, Vector2(k, k))
-			draw_colored_polygon(PackedVector2Array([c + Vector2(-30, -20), c + Vector2(30, -20), c + Vector2(120, 80), c + Vector2(-120, 80)]), Color(0.28, 0.29, 0.33))
+			Arte.poli(self, PackedVector2Array([c + Vector2(-30, -20), c + Vector2(30, -20), c + Vector2(120, 80), c + Vector2(-120, 80)]), Color(0.28, 0.29, 0.33))
 			for n in 3:
 				var y := -12.0 + fposmod(_time * 70.0 + n * 30.0, 90.0)
-				draw_rect(Rect2(c + Vector2(-3, y), Vector2(6, 12)), Color(1.0, 0.9, 0.5))
+				Arte.caixa(self, Rect2(c + Vector2(-3, y), Vector2(6, 12)), Color(1.0, 0.9, 0.5))
 			Gfx.panel(self, Rect2(c + Vector2(-12, 30), Vector2(24, 50)), Color(0.07, 0.07, 0.09), 11.0)
 			Gfx.panel(self, Rect2(c + Vector2(-28, 16), Vector2(56, 28)), Color(0.85, 0.18, 0.15), 11.0)
 			Gfx.panel(self, Rect2(c + Vector2(-27, -54), Vector2(54, 62)), Color(1.0, 0.62, 0.18), 16.0)
-			draw_circle(c + Vector2(0, -70), 24.0, Color(0.95, 0.95, 0.98))
+			Arte.bola(self, c + Vector2(0, -70), 24.0, Color(0.95, 0.95, 0.98))
 			Gfx.panel(self, Rect2(c + Vector2(-36, -40), Vector2(72, 52)), Color(0.86, 0.14, 0.14), 8.0, 3.0, Color(0.55, 0.06, 0.06))
-			draw_circle(c + Vector2(0, -14), 16.0, Color(1.0, 0.82, 0.35))
+			Arte.bola(self, c + Vector2(0, -14), 16.0, Color(1.0, 0.82, 0.35))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		"tesouro":
-			draw_rect(Rect2(art.position.x + 8, art.end.y - 46, art.size.x - 16, 38), Color(0.3, 0.2, 0.1, 0.6))
+			Arte.caixa(self, Rect2(art.position.x + 8, art.end.y - 46, art.size.x - 16, 38), Color(0.3, 0.2, 0.1, 0.6))
 			draw_set_transform(c * (1.0 - k), 0.0, Vector2(k, k))
 			# cipó, baú e a menina
 			var sway := sin(_time * 2.0) * 24.0
-			draw_line(c + Vector2(0, -170), c + Vector2(sway, -60), Color(0.3, 0.55, 0.2), 7.0)
+			Arte.linha(self, c + Vector2(0, -170), c + Vector2(sway, -60), Color(0.3, 0.55, 0.2), 7.0)
 			Gfx.panel(self, Rect2(c + Vector2(20, 30), Vector2(100, 56)), Color(0.6, 0.35, 0.16), 8.0, 4.0, Color(0.95, 0.75, 0.25))
 			Gfx.panel(self, Rect2(c + Vector2(16, 6), Vector2(108, 30)), Color(0.7, 0.42, 0.2), 12.0, 4.0, Color(0.95, 0.75, 0.25))
 			var p := c + Vector2(-62, 40)
 			for side in [-1.0, 1.0]:
-				draw_line(p + Vector2(side * 10, 0), p + Vector2(side * 10, 46), Color(0.98, 0.76, 0.58), 11.0)
+				Arte.linha(self, p + Vector2(side * 10, 0), p + Vector2(side * 10, 46), Color(0.98, 0.76, 0.58), 11.0)
 			Gfx.panel(self, Rect2(p + Vector2(-34, -44), Vector2(30, 40)), Color(0.85, 0.3, 0.25), 10.0)
 			Gfx.panel(self, Rect2(p + Vector2(-18, -48), Vector2(36, 54)), Color(0.98, 0.82, 0.25), 10.0)
-			draw_circle(p + Vector2(0, -68), 23.0, Color(0.35, 0.18, 0.1))
-			draw_circle(p + Vector2(5, -64), 19.0, Color(0.98, 0.76, 0.58))
-			draw_circle(p + Vector2(12, -67), 3.5, Color(0.15, 0.1, 0.08))
+			Arte.bola(self, p + Vector2(0, -68), 23.0, Color(0.35, 0.18, 0.1))
+			Arte.bola(self, p + Vector2(5, -64), 19.0, Color(0.98, 0.76, 0.58))
+			Arte.bola(self, p + Vector2(12, -67), 3.5, Color(0.15, 0.1, 0.08))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		"robo":
 			# tapete quadrado, o robô Bolota e o cachorro Biscoito
 			draw_set_transform(c, 0.0, Vector2(k, k))
-			draw_rect(Rect2(-118, -74, 236, 148), Color(0.93, 0.85, 0.68))
-			draw_rect(Rect2(-90, -55, 180, 110), Color(0.55, 0.2, 0.28), false, 9.0)
-			draw_rect(Rect2(-46, -28, 92, 56), Color(0.66, 0.24, 0.3))
+			Arte.caixa(self, Rect2(-118, -74, 236, 148), Color(0.93, 0.85, 0.68))
+			Arte.caixa(self, Rect2(-90, -55, 180, 110), Color(0.55, 0.2, 0.28), false, 9.0)
+			Arte.caixa(self, Rect2(-46, -28, 92, 56), Color(0.66, 0.24, 0.3))
 			var a := _time * 1.6
 			var bot := Vector2(clampf(cos(-a) * 1.4, -1.0, 1.0) * 90.0, clampf(sin(-a) * 1.4, -1.0, 1.0) * 55.0)
-			draw_circle(bot, 24.0, Color(0.16, 0.55, 0.52))
-			draw_circle(bot, 18.0, Color(0.3, 0.9, 0.8))
+			Arte.bola(self, bot, 24.0, Color(0.16, 0.55, 0.52))
+			Arte.bola(self, bot, 18.0, Color(0.3, 0.9, 0.8))
 			for side in [-1.0, 1.0]:
-				draw_circle(bot + Vector2(side * 7.0, -3.0), 4.0, Color(0.08, 0.1, 0.18))
+				Arte.bola(self, bot + Vector2(side * 7.0, -3.0), 4.0, Color(0.08, 0.1, 0.18))
 			var pup := Vector2(clampf(cos(a + PI) * 1.4, -1.0, 1.0) * 90.0, clampf(sin(a + PI) * 1.4, -1.0, 1.0) * 55.0)
 			for side in [-1.0, 1.0]:
-				draw_circle(pup + Vector2(side * 19.0, -4.0), 11.0, Color(0.4, 0.23, 0.12))
-			draw_circle(pup, 21.0, Color(0.72, 0.46, 0.22))
+				Arte.bola(self, pup + Vector2(side * 19.0, -4.0), 11.0, Color(0.4, 0.23, 0.12))
+			Arte.bola(self, pup, 21.0, Color(0.72, 0.46, 0.22))
 			for side in [-1.0, 1.0]:
-				draw_circle(pup + Vector2(side * 8.0, -5.0), 3.5, Color(0.08, 0.05, 0.03))
-			draw_circle(pup + Vector2(0, 7), 6.0, Color(0.12, 0.08, 0.06))
+				Arte.bola(self, pup + Vector2(side * 8.0, -5.0), 3.5, Color(0.08, 0.05, 0.03))
+			Arte.bola(self, pup + Vector2(0, 7), 6.0, Color(0.12, 0.08, 0.06))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		"rio":
 			# o rio entre a mata e o tucano Pipo batendo as asas
 			var x := art.position.x + 8.0
 			var y := art.position.y + 8.0
 			var h := art.size.y - 16.0
-			draw_rect(Rect2(x, y, art.size.x - 16.0, h), Color(0.12, 0.42, 0.2))
-			draw_rect(Rect2(c.x - 36.0, y, 72.0, h), Color(0.1, 0.55, 0.68))
+			Arte.caixa(self, Rect2(x, y, art.size.x - 16.0, h), Color(0.12, 0.42, 0.2))
+			Arte.caixa(self, Rect2(c.x - 36.0, y, 72.0, h), Color(0.1, 0.55, 0.68))
 			for n in 5:
 				var wy := y + fposmod(_time * 45.0 + n * h / 5.0, h - 4.0)
-				draw_line(Vector2(c.x - 26.0 + (n % 3) * 9.0, wy), Vector2(c.x - 4.0 + (n % 3) * 9.0, wy), Color(1, 1, 1, 0.5), 2.0)
+				Arte.linha(self, Vector2(c.x - 26.0 + (n % 3) * 9.0, wy), Vector2(c.x - 4.0 + (n % 3) * 9.0, wy), Color(1, 1, 1, 0.5), 2.0)
 			RioArte.tucano(self, c + Vector2(0, 12), _time * 9.0, sin(_time * 1.5) * 0.6, 0.85)

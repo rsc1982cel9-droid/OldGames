@@ -16,7 +16,7 @@ Feito em **Godot 4.7** (GDScript), 2D desenhado por código, sem arquivos de art
 
 ## Controles
 
-- Teclado: setas ou WASD para mover/pular entre andares, `Espaço` para ação (pular/atirar), `Esc` volta ao menu.
+- Teclado: setas ou WASD para mover/pular entre andares, `Espaço` para ação (pular/atirar), `Esc` volta ao menu, `M` liga e desliga a música.
 - Mouse: botão esquerdo atira nos jogos de tiro; no Rio Acima, o direito (ou `C`) chama a chuva.
 - Celular: botões na tela aparecem ao primeiro toque.
 

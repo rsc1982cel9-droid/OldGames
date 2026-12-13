@@ -41,6 +41,7 @@ var level: int = 1
 var lives: int = 3
 ## Sujeirinhas: {"lane": int, "angle": float}
 var dust: Array[Dictionary] = []
+var fundo: SubViewport
 var robot: Runner = Runner.new()
 var dog: Runner = Runner.new()
 var want: int = -1
@@ -56,6 +57,7 @@ var cat_t: float = 4.0
 
 
 func configure() -> void:
+	luz_cor = Color(1.0, 0.88, 0.6, 0.12)
 	game_id = "robo"
 	accent = Color(0.3, 0.9, 0.8)
 	touch_actions = ["left", "right", "up", "down", "action"]
@@ -63,6 +65,9 @@ func configure() -> void:
 
 
 func setup() -> void:
+	fundo = Arte.assar(self, func(ci: CanvasItem) -> void:
+		_draw_floor(ci)
+		_draw_rug(ci))
 	new_level()
 
 
@@ -292,12 +297,15 @@ func _lose(msg: String) -> void:
 # ------------------------------------------------------------------- desenho
 
 func _draw() -> void:
-	_draw_floor()
-	_draw_rug()
+	draw_texture(fundo.get_texture(), Vector2.ZERO)
+	# sol da janela entrando na sala
+	var sol := 0.09 + sin(time * 0.5) * 0.02
+	Arte.facho(self, Vector2(230, 0), 90.0, Vector2(560, 720), 190.0, Color(1.0, 0.93, 0.65, sol))
+	Arte.facho(self, Vector2(470, 0), 40.0, Vector2(830, 720), 90.0, Color(1.0, 0.93, 0.65, sol * 0.8))
 	for d in dust:
 		var p := _at(float(d["lane"]), float(d["angle"]))
-		draw_circle(p, 4.5, Color(0.45, 0.36, 0.3))
-		draw_circle(p + Vector2(4, -3), 2.5, Color(0.55, 0.47, 0.4))
+		Arte.bola(self, p, 4.5, Color(0.45, 0.36, 0.3))
+		Arte.bola(self, p + Vector2(4, -3), 2.5, Color(0.55, 0.47, 0.4))
 	if cat_on and (_cat_solid() or int(time * 8.0) % 2 == 0):
 		_draw_cat(_at(cat_lane, cat_angle))
 	_draw_dog()
@@ -306,23 +314,29 @@ func _draw() -> void:
 
 
 ## Assoalho de tábuas com um sofá e um vaso nos cantos.
-func _draw_floor() -> void:
-	draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.62, 0.43, 0.26))
+func _draw_floor(ci: CanvasItem) -> void:
+	Arte.caixa(ci, Rect2(Vector2.ZERO, SCREEN), Color(0.66, 0.45, 0.26))
+	for row in 15:
+		for k in 6:
+			var x := fposmod(k * 290.0 + row * 137.0, 1400.0) - 60.0
+			var tom := float((row * 3 + k * 5) % 7) / 7.0
+			ci.draw_rect(Rect2(x - 290.0, row * 48.0, 290, 48), Color(0.3, 0.14, 0.04, tom * 0.28))
+	Arte.textura(ci, Rect2(Vector2.ZERO, SCREEN), "madeira", 0.85)
 	for row in 15:
 		var y := row * 48.0
-		draw_line(Vector2(0, y), Vector2(1280, y), Color(0.45, 0.29, 0.16), 2.0)
+		Arte.linha(ci, Vector2(0, y), Vector2(1280, y), Color(0.45, 0.29, 0.16), 2.0)
 		for k in 5:
 			var x := fposmod(k * 290.0 + row * 137.0, 1400.0) - 60.0
-			draw_line(Vector2(x, y), Vector2(x, y + 48.0), Color(0.45, 0.29, 0.16), 2.0)
-	Gfx.panel(self, Rect2(-30, 80, 150, 170), Color(0.25, 0.42, 0.62), 30.0, 0.0, Color.WHITE, 14.0)
-	Gfx.panel(self, Rect2(-20, 100, 105, 60), Color(0.34, 0.53, 0.74), 18.0)
-	Gfx.panel(self, Rect2(-20, 170, 105, 60), Color(0.34, 0.53, 0.74), 18.0)
+			Arte.linha(ci, Vector2(x, y), Vector2(x, y + 48.0), Color(0.45, 0.29, 0.16), 2.0)
+	Gfx.panel(ci, Rect2(-30, 80, 150, 170), Color(0.25, 0.42, 0.62), 30.0, 0.0, Color.WHITE, 14.0)
+	Gfx.panel(ci, Rect2(-20, 100, 105, 60), Color(0.34, 0.53, 0.74), 18.0)
+	Gfx.panel(ci, Rect2(-20, 170, 105, 60), Color(0.34, 0.53, 0.74), 18.0)
 	var pot := Vector2(1205, 140)
 	for i in 7:
 		var a := i * TAU / 7.0 + sin(time) * 0.05
-		draw_circle(pot + Vector2(cos(a), sin(a)) * 40.0, 24.0, Color(0.2, 0.52, 0.28))
-	draw_circle(pot, 34.0, Color(0.78, 0.4, 0.24))
-	draw_circle(pot, 24.0, Color(0.3, 0.18, 0.1))
+		Arte.bola(ci, pot + Vector2(cos(a), sin(a)) * 40.0, 24.0, Color(0.2, 0.52, 0.28))
+	Arte.bola(ci, pot, 34.0, Color(0.78, 0.4, 0.24))
+	Arte.bola(ci, pot, 24.0, Color(0.3, 0.18, 0.1))
 
 
 func _rug_rect(half: Vector2) -> Rect2:
@@ -330,21 +344,21 @@ func _rug_rect(half: Vector2) -> Rect2:
 
 
 ## Tapete trançado: uma faixa por volta e cordões entre elas, abertos nas quatro passagens.
-func _draw_rug() -> void:
+func _draw_rug(ci: CanvasItem) -> void:
 	var outer := _rug_rect(_half(LANES - 0.45))
 	var cream := Color(0.93, 0.85, 0.68)
 	var wine := Color(0.55, 0.2, 0.28)
 	# franjas nas pontas
 	for i in 39:
 		var y := outer.position.y + 8.0 + i * (outer.size.y - 16.0) / 38.0
-		draw_line(Vector2(outer.position.x - 14.0, y), Vector2(outer.position.x, y), cream, 4.0)
-		draw_line(Vector2(outer.end.x, y), Vector2(outer.end.x + 14.0, y), cream, 4.0)
-	draw_rect(Rect2(outer.position + Vector2(6, 10), outer.size), Color(0, 0, 0, 0.25))
-	draw_rect(outer, cream)
+		Arte.linha(ci, Vector2(outer.position.x - 14.0, y), Vector2(outer.position.x, y), cream, 4.0)
+		Arte.linha(ci, Vector2(outer.end.x, y), Vector2(outer.end.x + 14.0, y), cream, 4.0)
+	Arte.caixa(ci, Rect2(outer.position + Vector2(6, 10), outer.size), Color(0, 0, 0, 0.25))
+	Arte.caixa(ci, outer, cream)
 	var tones: Array[Color] = [Color(0.72, 0.86, 0.8), Color(0.95, 0.76, 0.66), Color(0.76, 0.82, 0.93), Color(0.96, 0.86, 0.58)]
 	for lane in range(LANES - 1, -1, -1):
-		draw_rect(_rug_rect(_half(lane + 0.47)), tones[lane])
-	draw_rect(_rug_rect(_half(-0.5)), Color(0.66, 0.24, 0.3))
+		Arte.caixa(ci, _rug_rect(_half(lane + 0.47)), tones[lane])
+	Arte.caixa(ci, _rug_rect(_half(-0.5)), Color(0.66, 0.24, 0.3))
 	for i in range(0, LANES - 1):
 		var h := _half(i + 0.5)
 		for sx: float in [-1.0, 1.0]:
@@ -354,11 +368,14 @@ func _draw_rug() -> void:
 					CENTER + Vector2(sx * h.x, sy * h.y),
 					CENTER + Vector2(sx * GAP_HALF, sy * h.y),
 				])
-				draw_polyline(cord, wine, 8.0)
-				draw_circle(cord[1], 4.0, wine)
-	draw_rect(_rug_rect(_half(-0.5)), cream, false, 6.0)
-	draw_rect(outer, wine, false, 8.0)
-	Gfx.text(self, "LAR DOCE LAR", CENTER + Vector2(0, 8), 26, Color(0.98, 0.9, 0.72))
+				ci.draw_polyline(cord, wine, 8.0)
+				Arte.bola(ci, cord[1], 4.0, wine)
+	Arte.textura(ci, outer, "tecido", 0.55)
+	Arte.textura(ci, outer, "grao", 0.3)
+	RioArte.brilho(ci, CENTER, 150.0, Color(1.0, 0.92, 0.7, 0.18))
+	Arte.caixa(ci, _rug_rect(_half(-0.5)), cream, false, 6.0)
+	Arte.caixa(ci, outer, wine, false, 8.0)
+	Gfx.text(ci, "LAR DOCE LAR", CENTER + Vector2(0, 8), 26, Color(0.98, 0.9, 0.72))
 
 
 ## Direção para onde o personagem está indo na tela.
@@ -371,27 +388,27 @@ func _draw_robot() -> void:
 	var p := _at(robot.lane, robot.angle)
 	var f := _heading(robot)
 	var tipped := state == State.DEAD
-	draw_circle(p + Vector2(2, 5), 19.0, Color(0, 0, 0, 0.25))
+	Arte.bola(self, p + Vector2(2, 5), 19.0, Color(0, 0, 0, 0.25))
 	if turbo and state == State.PLAY:
 		for k in 3:
-			draw_circle(p - f * (24.0 + k * 10.0), 7.0 - k * 1.8, Color(1, 1, 1, 0.5 - k * 0.12))
+			Arte.bola(self, p - f * (24.0 + k * 10.0), 7.0 - k * 1.8, Color(1, 1, 1, 0.5 - k * 0.12))
 	# escovas girando na frente
 	for side: float in [-1.0, 1.0]:
 		var hub := p + f * 12.0 + f.orthogonal() * side * 15.0
 		for k in 3:
 			var a := time * 14.0 * side + k * TAU / 3.0
-			draw_line(hub, hub + Vector2(cos(a), sin(a)) * 9.0, Color(0.2, 0.22, 0.28), 2.0, true)
-	draw_circle(p, 18.0, Color(0.16, 0.55, 0.52))
-	draw_circle(p, 14.0, Color(0.3, 0.9, 0.8) if not tipped else Color(0.5, 0.55, 0.58))
+			Arte.linha(self, hub, hub + Vector2(cos(a), sin(a)) * 9.0, Color(0.2, 0.22, 0.28), 2.0, true)
+	Arte.bola(self, p, 18.0, Color(0.16, 0.55, 0.52))
+	Arte.bola(self, p, 14.0, Color(0.3, 0.9, 0.8) if not tipped else Color(0.5, 0.55, 0.58))
 	for side: float in [-1.0, 1.0]:
 		var eye := p + f * 6.0 + f.orthogonal() * side * 5.0
 		if tipped:
-			draw_line(eye + Vector2(-3, -3), eye + Vector2(3, 3), Color(0.1, 0.1, 0.15), 2.0)
-			draw_line(eye + Vector2(3, -3), eye + Vector2(-3, 3), Color(0.1, 0.1, 0.15), 2.0)
+			Arte.linha(self, eye + Vector2(-3, -3), eye + Vector2(3, 3), Color(0.1, 0.1, 0.15), 2.0)
+			Arte.linha(self, eye + Vector2(3, -3), eye + Vector2(-3, 3), Color(0.1, 0.1, 0.15), 2.0)
 		else:
-			draw_circle(eye, 3.2, Color(0.08, 0.1, 0.18))
-			draw_circle(eye + f, 1.1, Color.WHITE)
-	draw_circle(p - f * 6.0, 3.0, Color(1.0, 0.45, 0.4))
+			Arte.bola(self, eye, 3.2, Color(0.08, 0.1, 0.18))
+			Arte.bola(self, eye + f, 1.1, Color.WHITE)
+	Arte.bola(self, p - f * 6.0, 3.0, Color(1.0, 0.45, 0.4))
 
 
 func _draw_dog() -> void:
@@ -401,38 +418,38 @@ func _draw_dog() -> void:
 	var run := sin(time * 16.0) if state == State.PLAY else 0.0
 	var fur := Color(0.72, 0.46, 0.22)
 	var dark := Color(0.4, 0.23, 0.12)
-	draw_circle(p + Vector2(2, 6), 18.0, Color(0, 0, 0, 0.22))
+	Arte.bola(self, p + Vector2(2, 6), 18.0, Color(0, 0, 0, 0.22))
 	for side: float in [-1.0, 1.0]:
 		for end: float in [-1.0, 1.0]:
-			draw_circle(p + side_v * side * 12.0 + f * (end * 10.0 + run * 5.0 * side * end), 5.0, dark)
+			Arte.bola(self, p + side_v * side * 12.0 + f * (end * 10.0 + run * 5.0 * side * end), 5.0, dark)
 	var wag := side_v * sin(time * 12.0) * 8.0
-	draw_line(p - f * 14.0, p - f * 28.0 + wag, fur, 6.0, true)
-	draw_circle(p - f * 7.0, 13.0, fur)
-	draw_circle(p + f * 2.0, 12.0, fur)
+	Arte.linha(self, p - f * 14.0, p - f * 28.0 + wag, fur, 6.0, true)
+	Arte.bola(self, p - f * 7.0, 13.0, fur)
+	Arte.bola(self, p + f * 2.0, 12.0, fur)
 	var head := p + f * 15.0
-	draw_circle(head, 11.0, fur)
+	Arte.bola(self, head, 11.0, fur)
 	for side: float in [-1.0, 1.0]:
-		draw_circle(head + side_v * side * 11.0 - f * 3.0, 6.0, dark)
-		draw_circle(head + side_v * side * 4.0 + f * 3.0, 2.3, Color(0.08, 0.05, 0.03))
-	draw_circle(head + f * 10.0, 4.0, Color(0.12, 0.08, 0.06))
-	draw_circle(p - f * 3.0 + side_v * 4.0, 5.0, Color(0.95, 0.9, 0.8))
+		Arte.bola(self, head + side_v * side * 11.0 - f * 3.0, 6.0, dark)
+		Arte.bola(self, head + side_v * side * 4.0 + f * 3.0, 2.3, Color(0.08, 0.05, 0.03))
+	Arte.bola(self, head + f * 10.0, 4.0, Color(0.12, 0.08, 0.06))
+	Arte.bola(self, p - f * 3.0 + side_v * 4.0, 5.0, Color(0.95, 0.9, 0.8))
 
 
 func _draw_cat(p: Vector2) -> void:
 	var fur := Color(0.62, 0.64, 0.72)
 	var dark := fur.darkened(0.3)
-	draw_circle(p + Vector2(2, 4), 19.0, Color(0, 0, 0, 0.22))
-	draw_circle(p, 17.0 + sin(time * 3.0), fur)
+	Arte.bola(self, p + Vector2(2, 4), 19.0, Color(0, 0, 0, 0.22))
+	Arte.bola(self, p, 17.0 + sin(time * 3.0), fur)
 	draw_arc(p, 17.0, 0.2, 2.6, 16, dark, 6.0, true)
 	var head := p + Vector2(-7, -3)
 	for side: float in [-1.0, 1.0]:
-		draw_colored_polygon(
+		Arte.poli(self, 
 			PackedVector2Array([head + Vector2(side * 10.0, -2.0), head + Vector2(side * 9.0, -14.0), head + Vector2(side * 2.0, -8.0)]), dark
 		)
-	draw_circle(head, 10.0, fur)
+	Arte.bola(self, head, 10.0, fur)
 	for side: float in [-1.0, 1.0]:
 		draw_arc(head + Vector2(side * 4.0, -1.0), 2.6, 0.2, PI - 0.2, 6, Color(0.1, 0.1, 0.15), 1.6)
-	draw_circle(head + Vector2(0, 3), 1.6, Color(1.0, 0.5, 0.6))
+	Arte.bola(self, head + Vector2(0, 3), 1.6, Color(1.0, 0.5, 0.6))
 	Gfx.text(self, "z", p + Vector2(14, -18 - fposmod(time * 10.0, 14.0)), 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 4)
 
 

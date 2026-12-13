@@ -73,6 +73,12 @@ var _player: AudioStreamPlayer
 var _playback: AudioStreamGeneratorPlayback
 ## Sons tocando ao mesmo tempo: {"buf": PackedFloat32Array, "pos": int}. Misturados a cada quadro.
 var _voices: Array[Dictionary] = []
+## Música de fundo: tema atual, tempo até a próxima nota e posição na melodia.
+var musica_ligada: bool = true
+var musica_ritmo: float = 1.0
+var _tema: String = ""
+var _nota_t: float = 0.0
+var _nota_i: int = 0
 
 
 func _ready() -> void:
@@ -88,6 +94,9 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M:
+		musica_ligada = not musica_ligada
+		_save_scores()
 	if not touch_mode and event is InputEventScreenTouch:
 		touch_mode = true
 		touch_mode_enabled.emit()
@@ -122,6 +131,9 @@ func _load_scores() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
 		return
+	musica_ligada = bool(cfg.get_value("opcoes", "musica", true))
+	if not cfg.has_section("scores"):
+		return
 	for key in cfg.get_section_keys("scores"):
 		_scores[key] = int(cfg.get_value("scores", key, 0))
 
@@ -130,6 +142,7 @@ func _save_scores() -> void:
 	var cfg := ConfigFile.new()
 	for key in _scores:
 		cfg.set_value("scores", key, _scores[key])
+	cfg.set_value("opcoes", "musica", musica_ligada)
 	cfg.save(SAVE_PATH)
 
 
@@ -276,13 +289,48 @@ func _tones(list: Array, volume: float = 0.22) -> void:
 			# ataque curto evita estalos; depois a nota some aos poucos
 			var env := minf(1.0, i / 60.0) * (1.0 - k * 0.85)
 			buf[start + i] = s * env * volume
-	if _voices.size() >= 8:
+	if _voices.size() >= 14:
 		_voices.pop_front()
 	_voices.append({"buf": buf, "pos": 0})
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_tocar_tema(delta)
 	_mix()
+
+
+## Troca o tema de fundo ("" = silêncio). Chamar de novo com o mesmo tema não reinicia.
+func tocar_musica(tema: String) -> void:
+	musica_ritmo = 1.0
+	if tema == _tema:
+		return
+	_tema = tema
+	_nota_i = 0
+	_nota_t = 0.3
+
+
+func _tocar_tema(delta: float) -> void:
+	if not musica_ligada or not Musica.TEMAS.has(_tema):
+		return
+	_nota_t -= delta
+	if _nota_t > 0.0:
+		return
+	var tema: Dictionary = Musica.TEMAS[_tema]
+	var passo: float = float(tema["passo"]) / musica_ritmo
+	_nota_t += passo
+	var melodia: Array = tema["melodia"]
+	var grau: int = melodia[_nota_i % melodia.size()]
+	if grau >= 0:
+		var f := Musica.frequencia(tema, grau)
+		_tones([[f, f, minf(0.34, passo * 1.5), int(tema["onda"])]], float(tema["volume"]))
+	if _nota_i % 4 == 0:
+		var baixo: Array = tema["baixo"]
+		var b := Musica.frequencia(tema, int(baixo[(_nota_i / 4) % baixo.size()])) * 0.25
+		_tones([[b, b, passo * 3.0, 0]], 0.09)
+	elif _nota_i % 2 == 0:
+		# chocalho bem baixinho marcando o tempo
+		_tones([[0.0, 0.0, 0.025, 2]], 0.025)
+	_nota_i += 1
 
 
 ## Soma as vozes ativas e entrega ao gerador só o que cabe no buffer (baixa latência).

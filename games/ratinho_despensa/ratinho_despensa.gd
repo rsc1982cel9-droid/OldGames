@@ -57,9 +57,12 @@ var power_t: float = 0.0
 var eaten_chain: int = 0
 var meow_t: float = 3.0
 var crumb_alt: bool = false
+var fundo: SubViewport
 
 
 func configure() -> void:
+	luz_cor = Color(1.0, 0.8, 0.45, 0.10)
+	vinheta = 0.55
 	game_id = "ratinho"
 	accent = Color(1.0, 0.75, 0.25)
 	touch_actions = ["left", "right", "up", "down", "action"]
@@ -123,6 +126,10 @@ func _build_maze() -> void:
 	for y in range(HOME.y - 1, HOME.y + 2):
 		for x in range(HOME.x - 2, HOME.x + 3):
 			walls[_idx(Vector2i(x, y))] = 0
+	if fundo == null:
+		fundo = Arte.assar(self, _draw_maze)
+	else:
+		Arte.reassar(fundo)
 
 
 func new_level() -> void:
@@ -454,8 +461,10 @@ func _lose(msg: String) -> void:
 # ------------------------------------------------------------------- desenho
 
 func _draw() -> void:
-	Gfx.vgrad(self, Rect2(0, 0, 1280, 720), Color(0.20, 0.13, 0.09), Color(0.11, 0.07, 0.06))
-	_draw_maze()
+	draw_texture(fundo.get_texture(), Vector2.ZERO)
+	if state != State.DEAD:
+		# lampião que acompanha o ratinho
+		RioArte.brilho(self, mouse.pos(), 150.0 + sin(time * 7.0) * 5.0, Color(1.0, 0.82, 0.45, 0.26))
 	for trap in traps:
 		_draw_trap(ORIGIN + (Vector2(trap) + Vector2(0.5, 0.5)) * TILE)
 	_draw_food()
@@ -467,55 +476,78 @@ func _draw() -> void:
 	_draw_status()
 
 
-func _draw_maze() -> void:
+func _draw_maze(ci: CanvasItem) -> void:
+	Gfx.vgrad(ci, Rect2(0, 0, 1280, 720), Color(0.22, 0.14, 0.09), Color(0.11, 0.07, 0.06))
+	Arte.textura(ci, Rect2(0, 0, 1280, 720), "madeira", 0.5)
 	for y in ROWS:
 		for x in COLS:
 			var c := Vector2i(x, y)
 			var r := Rect2(ORIGIN + Vector2(c) * TILE, Vector2(TILE, TILE))
+			var p := r.position
 			if _open(c):
-				var tone := Color(0.36, 0.26, 0.19) if (x + y) % 2 == 0 else Color(0.33, 0.24, 0.17)
-				draw_rect(r, tone)
+				# ladrilhos de barro
+				var tone := Color(0.60, 0.45, 0.31) if (x + y) % 2 == 0 else Color(0.55, 0.41, 0.28)
+				ci.draw_rect(r, tone)
+				Arte.textura(ci, r, "grao", 0.45, p)
+				ci.draw_rect(r, Color(0, 0, 0, 0.14), false, 1.0)
 				continue
 			# prateleira de madeira com um pote, lata ou caixa
-			draw_rect(r, Color(0.56, 0.36, 0.18))
-			draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(TILE - 2, TILE - 2)), Color(0.45, 0.28, 0.14))
-			draw_rect(Rect2(r.position + Vector2(0, TILE - 7), Vector2(TILE, 7)), Color(0.68, 0.46, 0.24))
-			var p := r.position
+			ci.draw_rect(r, Color(0.50, 0.31, 0.15))
+			Arte.textura(ci, r, "madeira", 0.9, p)
+			Gfx.vgrad(ci, Rect2(p + Vector2(3, 3), Vector2(TILE - 6, TILE - 10)), Color(0.14, 0.07, 0.03, 0.75), Color(0.24, 0.13, 0.06, 0.45))
+			ci.draw_rect(Rect2(p, Vector2(TILE, 2)), Color(1.0, 0.85, 0.6, 0.35))
+			Gfx.vgrad(ci, Rect2(p + Vector2(0, TILE - 8), Vector2(TILE, 8)), Color(0.85, 0.6, 0.33), Color(0.5, 0.31, 0.15))
 			var seed_v := (x * 7 + y * 13) % 5
+			if seed_v < 4:
+				RioArte.brilho(ci, p + Vector2(21, 31), 17.0, Color(0, 0, 0, 0.7))
 			match seed_v:
-				0:
-					draw_rect(Rect2(p + Vector2(11, 12), Vector2(18, 21)), Color(0.85, 0.3, 0.3))
-					draw_rect(Rect2(p + Vector2(13, 7), Vector2(14, 5)), Color(0.9, 0.85, 0.75))
-				1:
-					draw_rect(Rect2(p + Vector2(10, 14), Vector2(20, 19)), Color(0.55, 0.65, 0.75))
-					draw_rect(Rect2(p + Vector2(10, 19), Vector2(20, 8)), Color(0.95, 0.75, 0.3))
-				2:
-					draw_rect(Rect2(p + Vector2(8, 9), Vector2(13, 24)), Color(0.35, 0.6, 0.45))
-					draw_rect(Rect2(p + Vector2(23, 17), Vector2(10, 16)), Color(0.8, 0.55, 0.75))
-				3:
-					draw_circle(p + Vector2(20, 24), 11.0, Color(0.9, 0.8, 0.55))
-					draw_rect(Rect2(p + Vector2(13, 10), Vector2(14, 6)), Color(0.55, 0.4, 0.25))
+				0:  # pote de geleia
+					Gfx.panel(ci, Rect2(p + Vector2(10, 12), Vector2(20, 21)), Color(0.85, 0.24, 0.3), 6.0)
+					Arte.caixa(ci, Rect2(p + Vector2(12, 7), Vector2(16, 6)), Color(0.95, 0.9, 0.78))
+					ci.draw_rect(Rect2(p + Vector2(13, 19), Vector2(14, 8)), Color(0.97, 0.93, 0.8))
+				1:  # lata
+					Gfx.panel(ci, Rect2(p + Vector2(10, 13), Vector2(20, 20)), Color(0.6, 0.7, 0.82), 4.0)
+					Arte.caixa(ci, Rect2(p + Vector2(10, 18), Vector2(20, 10)), Color(0.98, 0.76, 0.28))
+					ci.draw_line(p + Vector2(14, 14), p + Vector2(14, 32), Color(1, 1, 1, 0.45), 2.0)
+				2:  # garrafa e caixa de cereal
+					Gfx.panel(ci, Rect2(p + Vector2(7, 14), Vector2(13, 19)), Color(0.28, 0.62, 0.42), 5.0)
+					Arte.caixa(ci, Rect2(p + Vector2(11, 7), Vector2(5, 8)), Color(0.28, 0.6, 0.4))
+					Gfx.panel(ci, Rect2(p + Vector2(22, 13), Vector2(12, 20)), Color(0.86, 0.5, 0.76), 2.0)
+				3:  # cebola em cesto
+					Arte.bola(ci, p + Vector2(20, 23), 11.0, Color(0.95, 0.78, 0.5))
+					Arte.caixa(ci, Rect2(p + Vector2(8, 26), Vector2(24, 7)), Color(0.62, 0.44, 0.24))
+	# sombra das prateleiras sobre o piso
+	for y in ROWS:
+		for x in COLS:
+			var c := Vector2i(x, y)
+			if not _open(c):
+				continue
+			var p := ORIGIN + Vector2(c) * TILE
+			if not _open(c + Vector2i.UP):
+				Gfx.vgrad(ci, Rect2(p, Vector2(TILE, 13)), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0))
+			if not _open(c + Vector2i.LEFT):
+				Gfx.hgrad(ci, Rect2(p, Vector2(10, TILE)), Color(0, 0, 0, 0.35), Color(0, 0, 0, 0))
 
 
 func _draw_food() -> void:
 	for c: Vector2i in crumbs:
 		var p := ORIGIN + (Vector2(c) + Vector2(0.5, 0.5)) * TILE
 		var k := float((c.x * 5 + c.y * 3) % 4)
-		draw_circle(p + Vector2(k - 1.5, 1.5 - k), 4.0, Color(0.98, 0.83, 0.5))
-		draw_circle(p + Vector2(k - 3.0, 2.0 - k), 2.0, Color(0.85, 0.62, 0.3))
+		Arte.bola(self, p + Vector2(k - 1.5, 1.5 - k), 4.0, Color(0.98, 0.83, 0.5))
+		Arte.bola(self, p + Vector2(k - 3.0, 2.0 - k), 2.0, Color(0.85, 0.62, 0.3))
 	for c: Vector2i in cheeses:
 		var p := ORIGIN + (Vector2(c) + Vector2(0.5, 0.5)) * TILE
 		var pulse := 1.0 + sin(time * 5.0) * 0.1
 		Gfx.glow(self, p, 30.0 * pulse, Color(1.0, 0.85, 0.2, 0.45), 4)
-		draw_colored_polygon(
+		Arte.poli(self, 
 			PackedVector2Array([p + Vector2(-14, 9) * pulse, p + Vector2(14, 9) * pulse, p + Vector2(14, -3) * pulse, p + Vector2(-14, 3) * pulse]),
 			Color(1.0, 0.8, 0.2)
 		)
-		draw_colored_polygon(
+		Arte.poli(self, 
 			PackedVector2Array([p + Vector2(-14, 3) * pulse, p + Vector2(14, -3) * pulse, p + Vector2(6, -12) * pulse]), Color(1.0, 0.9, 0.45)
 		)
-		draw_circle(p + Vector2(-5, 5), 2.5, Color(0.85, 0.6, 0.1))
-		draw_circle(p + Vector2(7, 3), 2.0, Color(0.85, 0.6, 0.1))
+		Arte.bola(self, p + Vector2(-5, 5), 2.5, Color(0.85, 0.6, 0.1))
+		Arte.bola(self, p + Vector2(7, 3), 2.0, Color(0.85, 0.6, 0.1))
 
 
 func _draw_basket(p: Vector2) -> void:
@@ -524,12 +556,12 @@ func _draw_basket(p: Vector2) -> void:
 
 
 func _draw_trap(p: Vector2) -> void:
-	draw_rect(Rect2(p + Vector2(-15, -10), Vector2(30, 20)), Color(0.82, 0.66, 0.4))
-	draw_rect(Rect2(p + Vector2(-15, -10), Vector2(30, 20)), Color(0.45, 0.3, 0.15), false, 2.0)
-	draw_line(p + Vector2(-11, -6), p + Vector2(11, -6), Color(0.8, 0.82, 0.88), 3.0)
-	draw_line(p + Vector2(-11, -6), p + Vector2(-11, 3), Color(0.8, 0.82, 0.88), 2.0)
-	draw_line(p + Vector2(11, -6), p + Vector2(11, 3), Color(0.8, 0.82, 0.88), 2.0)
-	draw_circle(p + Vector2(0, 3), 4.0, Color(1.0, 0.8, 0.2))
+	Arte.caixa(self, Rect2(p + Vector2(-15, -10), Vector2(30, 20)), Color(0.82, 0.66, 0.4))
+	Arte.caixa(self, Rect2(p + Vector2(-15, -10), Vector2(30, 20)), Color(0.45, 0.3, 0.15), false, 2.0)
+	Arte.linha(self, p + Vector2(-11, -6), p + Vector2(11, -6), Color(0.8, 0.82, 0.88), 3.0)
+	Arte.linha(self, p + Vector2(-11, -6), p + Vector2(-11, 3), Color(0.8, 0.82, 0.88), 2.0)
+	Arte.linha(self, p + Vector2(11, -6), p + Vector2(11, 3), Color(0.8, 0.82, 0.88), 2.0)
+	Arte.bola(self, p + Vector2(0, 3), 4.0, Color(1.0, 0.8, 0.2))
 
 
 func _draw_cat(c: Cat) -> void:
@@ -546,34 +578,34 @@ func _draw_cat(c: Cat) -> void:
 	if c.home_bound:
 		# voltando para o cesto: só os olhos
 		for side in [-1.0, 1.0]:
-			draw_circle(p + Vector2(side * 6.0, -3.0), 5.0, Color(1, 1, 1, 0.9))
-			draw_circle(p + Vector2(side * 6.0 + f * 2.0, -3.0), 2.0, Color(0.1, 0.1, 0.15))
+			Arte.bola(self, p + Vector2(side * 6.0, -3.0), 5.0, Color(1, 1, 1, 0.9))
+			Arte.bola(self, p + Vector2(side * 6.0 + f * 2.0, -3.0), 2.0, Color(0.1, 0.1, 0.15))
 		return
 	var moving := c.wait <= 0.0
 	var sw := sin(time * 14.0 + c.kind) * 4.0 if moving else 0.0
-	draw_circle(p + Vector2(0, 14), 13.0, Color(0, 0, 0, 0.18))
+	Arte.bola(self, p + Vector2(0, 14), 13.0, Color(0, 0, 0, 0.18))
 	var tail := p + Vector2(-f * 11.0, 6.0)
-	draw_line(tail, tail + Vector2(-f * 8.0, -12.0 + sin(time * 5.0 + c.kind) * 4.0), dark, 4.0, true)
+	Arte.linha(self, tail, tail + Vector2(-f * 8.0, -12.0 + sin(time * 5.0 + c.kind) * 4.0), dark, 4.0, true)
 	for side in [-1.0, 1.0]:
-		draw_line(p + Vector2(side * 7.0, 8.0), p + Vector2(side * 7.0 + sw * side, 16.0), dark, 5.0, true)
-	draw_circle(p + Vector2(0, 5), 12.0, fur)
+		Arte.linha(self, p + Vector2(side * 7.0, 8.0), p + Vector2(side * 7.0 + sw * side, 16.0), dark, 5.0, true)
+	Arte.bola(self, p + Vector2(0, 5), 12.0, fur)
 	var head := p + Vector2(f * 3.0, -5.0)
 	for side in [-1.0, 1.0]:
-		draw_colored_polygon(
+		Arte.poli(self, 
 			PackedVector2Array([head + Vector2(side * 12.0, -3.0), head + Vector2(side * 10.0, -17.0), head + Vector2(side * 2.0, -9.0)]), dark
 		)
-	draw_circle(head, 12.0, fur)
+	Arte.bola(self, head, 12.0, fur)
 	for side in [-1.0, 1.0]:
 		var eye := head + Vector2(side * 5.0, -2.0)
 		if c.scared:
-			draw_circle(eye, 3.5, Color(1, 1, 1))
-			draw_circle(eye, 1.5, Color(0.1, 0.1, 0.15))
+			Arte.bola(self, eye, 3.5, Color(1, 1, 1))
+			Arte.bola(self, eye, 1.5, Color(0.1, 0.1, 0.15))
 		else:
-			draw_circle(eye, 3.5, Color(0.75, 1.0, 0.3))
-			draw_line(eye + Vector2(0, -3), eye + Vector2(0, 3), Color(0.1, 0.1, 0.1), 1.6)
+			Arte.bola(self, eye, 3.5, Color(0.75, 1.0, 0.3))
+			Arte.linha(self, eye + Vector2(0, -3), eye + Vector2(0, 3), Color(0.1, 0.1, 0.1), 1.6)
 		for k in 2:
-			draw_line(head + Vector2(side * 6.0, 4.0 + k * 2.0), head + Vector2(side * 18.0, 2.0 + k * 5.0), Color(1, 1, 1, 0.6), 1.0, true)
-	draw_circle(head + Vector2(0, 3), 2.0, Color(1.0, 0.5, 0.6))
+			Arte.linha(self, head + Vector2(side * 6.0, 4.0 + k * 2.0), head + Vector2(side * 18.0, 2.0 + k * 5.0), Color(1, 1, 1, 0.6), 1.0, true)
+	Arte.bola(self, head + Vector2(0, 3), 2.0, Color(1.0, 0.5, 0.6))
 	if c.scared:
 		draw_arc(head + Vector2(0, 8), 3.0, PI + 0.3, TAU - 0.3, 6, Color(0.1, 0.1, 0.2), 1.5)
 
@@ -582,7 +614,7 @@ func _draw_mouse() -> void:
 	var p := mouse.pos()
 	var f := mouse.face
 	var arc := sin((1.0 - jump_t / JUMP_TIME) * PI) if jump_t > 0.0 else 0.0
-	draw_circle(p + Vector2(0, 13), 11.0 - arc * 4.0, Color(0, 0, 0, 0.22))
+	Arte.bola(self, p + Vector2(0, 13), 11.0 - arc * 4.0, Color(0, 0, 0, 0.22))
 	p.y -= arc * 18.0
 	var s := 1.0 + arc * 0.2
 	var fur := Color(0.78, 0.76, 0.82)
@@ -595,19 +627,19 @@ func _draw_mouse() -> void:
 		tail.append(p + Vector2(-f * (10.0 + i * 3.5), 7.0 + sin(walk_phase + i * 0.9) * 3.0) * s)
 	draw_polyline(tail, pink, 2.5, true)
 	for side in [-1.0, 1.0]:
-		draw_circle(p + Vector2(side * 6.0 + sw * side, 11.0) * s, 3.0, pink)
-	draw_circle(p + Vector2(-f * 3.0, 3.0) * s, 10.0 * s, fur)
+		Arte.bola(self, p + Vector2(side * 6.0 + sw * side, 11.0) * s, 3.0, pink)
+	Arte.bola(self, p + Vector2(-f * 3.0, 3.0) * s, 10.0 * s, fur)
 	var head := p + Vector2(f * 6.0, -3.0) * s
-	draw_circle(head + Vector2(-f * 6.0, -9.0) * s, 6.5 * s, fur)
-	draw_circle(head + Vector2(-f * 6.0, -9.0) * s, 3.8 * s, pink)
-	draw_circle(head + Vector2(f * 3.0, -9.0) * s, 5.5 * s, fur)
-	draw_circle(head + Vector2(f * 3.0, -9.0) * s, 3.0 * s, pink)
-	draw_circle(head, 8.5 * s, fur)
-	draw_colored_polygon(
+	Arte.bola(self, head + Vector2(-f * 6.0, -9.0) * s, 6.5 * s, fur)
+	Arte.bola(self, head + Vector2(-f * 6.0, -9.0) * s, 3.8 * s, pink)
+	Arte.bola(self, head + Vector2(f * 3.0, -9.0) * s, 5.5 * s, fur)
+	Arte.bola(self, head + Vector2(f * 3.0, -9.0) * s, 3.0 * s, pink)
+	Arte.bola(self, head, 8.5 * s, fur)
+	Arte.poli(self, 
 		PackedVector2Array([head + Vector2(f * 5.0, -5.0) * s, head + Vector2(f * 14.0, 2.0) * s, head + Vector2(f * 4.0, 6.0) * s]), fur
 	)
-	draw_circle(head + Vector2(f * 14.0, 2.0) * s, 2.5 * s, pink)
-	draw_circle(head + Vector2(f * 4.0, -2.0) * s, 2.0 * s, Color(0.1, 0.08, 0.1))
+	Arte.bola(self, head + Vector2(f * 14.0, 2.0) * s, 2.5 * s, pink)
+	Arte.bola(self, head + Vector2(f * 4.0, -2.0) * s, 2.0 * s, Color(0.1, 0.08, 0.1))
 
 
 func _draw_status() -> void:

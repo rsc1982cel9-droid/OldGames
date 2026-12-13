@@ -59,6 +59,8 @@ var engine_t: float = 0.0
 
 
 func configure() -> void:
+	particulas = ""
+	vinheta = 0.4
 	game_id = "entrega"
 	accent = Color(1.0, 0.45, 0.2)
 	touch_actions = ["left", "right", "up", "down"]
@@ -401,10 +403,25 @@ func _draw_sky() -> void:
 			low = Color(0.87, 0.89, 0.9)
 	Gfx.vgrad(self, Rect2(0, 0, 1280, HORIZON + 2), top, low)
 	var drift := -curve * 120.0 - fmod(travelled * 0.02, 1.0)
+	RioArte.brilho(self, Vector2(640 + drift, HORIZON), 420.0, Color(1.0, 0.75, 0.55, 0.0 if scenery == Scene.NIGHT else 0.5))
+	if scenery == Scene.NIGHT:
+		for k in 60:
+			draw_circle(Vector2(fposmod(k * 211.0, 1280.0), fposmod(k * 67.0, 200.0) + 20.0), 1.0 + 0.6 * sin(time * 2.0 + k), Color(1, 1, 1, 0.75))
+	else:
+		var cinza := scenery == Scene.RAIN or scenery == Scene.HILLS
+		for k in 4:
+			var nx := fposmod(k * 390.0 + time * (6.0 + k) + drift, 1560.0) - 140.0
+			Arte.nuvem(self, Vector2(nx, 90.0 + (k % 3) * 34.0), 0.8, Color(0.75, 0.78, 0.85, 0.8) if cinza else Color(1, 1, 1, 0.85))
+	# serra azulada bem ao fundo
+	var serra := PackedVector2Array([Vector2(-20, HORIZON)])
+	for k in 15:
+		serra.append(Vector2(k * 96.0 - 20.0 + drift * 0.4, HORIZON - 70.0 - 34.0 * sin(k * 1.7) - 18.0 * sin(k * 0.6)))
+	serra.append(Vector2(1300, HORIZON))
+	draw_colored_polygon(serra, top.lerp(low, 0.45).darkened(0.16))
 	if scenery == Scene.HILLS:
 		for k in 6:
 			var x := k * 270.0 - 80.0 + drift
-			draw_colored_polygon(
+			Arte.poli(self, 
 				PackedVector2Array([Vector2(x - 200, HORIZON), Vector2(x, HORIZON - 90 - (k % 3) * 30), Vector2(x + 200, HORIZON)]),
 				Color(0.4, 0.55, 0.52)
 			)
@@ -412,14 +429,16 @@ func _draw_sky() -> void:
 		for k in 18:
 			var h := 36.0 + float((k * 37) % 80)
 			var x := k * 76.0 - 40.0 + drift
-			draw_rect(Rect2(x, HORIZON - h, 62, h), Color(0.2, 0.22, 0.38) if scenery == Scene.NIGHT else Color(0.55, 0.62, 0.78))
+			Arte.caixa(self, Rect2(x, HORIZON - h, 62, h), Color(0.2, 0.22, 0.38) if scenery == Scene.NIGHT else Color(0.55, 0.62, 0.78))
 			if scenery == Scene.NIGHT:
 				for w in 3:
-					draw_rect(Rect2(x + 9 + w * 18, HORIZON - h + 10 + ((k + w) % 3) * 9, 7, 8), Color(1.0, 0.85, 0.4))
+					Arte.caixa(self, Rect2(x + 9 + w * 18, HORIZON - h + 10 + ((k + w) % 3) * 9, 7, 8), Color(1.0, 0.85, 0.4))
 	if scenery == Scene.CITY:
 		Gfx.glow(self, Vector2(1080, 120), 100.0, Color(1.0, 0.85, 0.3, 0.35), 5)
 		draw_circle(Vector2(1080, 120), 34.0, Color(1.0, 0.92, 0.45))
+		RioArte.brilho(self, Vector2(1071, 111), 26.0, Color(1, 1, 0.92, 0.9))
 	elif scenery == Scene.NIGHT:
+		RioArte.brilho(self, Vector2(1060, 112), 80.0, Color(0.7, 0.75, 1.0, 0.35))
 		draw_circle(Vector2(1060, 112), 30.0, Color(0.95, 0.95, 0.85))
 		draw_circle(Vector2(1048, 104), 27.0, top)
 
@@ -435,8 +454,9 @@ func _draw_road() -> void:
 			ground = Color(0.1, 0.13, 0.17)
 		Scene.HILLS:
 			ground = Color(0.33, 0.52, 0.32)
-	draw_rect(Rect2(0, HORIZON, 1280, 720 - HORIZON), ground)
+	Arte.caixa(self, Rect2(0, HORIZON, 1280, 720 - HORIZON), ground)
 	var steps := 64
+	var faixas := ground.darkened(0.09)
 	for i in steps:
 		var p0 := pow(float(i) / steps, 1.6) * 1.0
 		var p1 := pow(float(i + 1) / steps, 1.6) * 1.0
@@ -451,6 +471,8 @@ func _draw_road() -> void:
 		var w0 := _half(p0)
 		var w1 := _half(p1)
 		var road := Color(0.3, 0.31, 0.34) if band else Color(0.28, 0.29, 0.32)
+		if band:
+			draw_rect(Rect2(0, y0, 1280, y1 - y0), faixas)
 		if scenery == Scene.RAIN:
 			road = road.darkened(0.2)
 		_quad(c0, c1, y0, y1, w0 * 1.1, w1 * 1.1, Color(0.9, 0.9, 0.9) if band else Color(0.85, 0.25, 0.2))
@@ -458,6 +480,16 @@ func _draw_road() -> void:
 		if band:
 			for off: float in [-0.32, 0.32]:
 				_quad(c0 + off * w0, c1 + off * w1, y0, y1, w0 * 0.012, w1 * 0.012, Color(1.0, 0.9, 0.5))
+	# brilho gasto no meio do asfalto e pedrinhas passando
+	var gasto := Color(0.75, 0.82, 1.0, 0.16 if scenery == Scene.RAIN else 0.07)
+	draw_polygon(
+		PackedVector2Array([Vector2(_cx(0.0), HORIZON), Vector2(_cx(1.0) + _half(1.0) * 0.45, 720), Vector2(_cx(1.0) - _half(1.0) * 0.45, 720)]),
+		PackedColorArray([Color(gasto.r, gasto.g, gasto.b, 0.0), gasto, gasto])
+	)
+	for k in 90:
+		var p := pow(fposmod(k * 0.0618 + travelled * (0.011 + (k % 3) * 0.0004), 1.0), 1.9)
+		var q := Vector2(_cx(p) + (fposmod(k * 0.377, 1.0) * 1.8 - 0.9) * _half(p), _sy(p))
+		draw_rect(Rect2(q, Vector2(2.0 + p * 7.0, 1.0 + p * 3.0)), Color(1, 1, 1, 0.09) if k % 2 == 0 else Color(0, 0, 0, 0.16))
 
 
 func _quad(c0: float, c1: float, y0: float, y1: float, w0: float, w1: float, color: Color) -> void:
@@ -509,27 +541,33 @@ func _draw_prop(o: Dictionary) -> void:
 				tone = tone.darkened(0.6)
 			elif scenery == Scene.RAIN:
 				tone = tone.darkened(0.3)
-			draw_rect(Rect2(at.x - w * 0.5, at.y - h, w, h), tone)
+			Arte.caixa(self, Rect2(at.x - w * 0.5, at.y - h, w, h), tone)
 			var win := Color(1.0, 0.85, 0.4) if scenery == Scene.NIGHT else Color(0.3, 0.45, 0.65)
+			Arte.caixa(self, Rect2(at.x - w * 0.56, at.y - h - 10.0 * s, w * 1.12, 14.0 * s), tone.darkened(0.25))
+			draw_rect(Rect2(at.x + w * 0.32, at.y - h, w * 0.18, h), Color(0, 0, 0, 0.18))
+			if scenery == Scene.NIGHT:
+				RioArte.brilho(self, at + Vector2(0, -h * 0.5), w * 0.8, Color(1.0, 0.8, 0.35, 0.22))
 			for row in 4:
 				for col in 3:
-					draw_rect(Rect2(at.x - w * 0.36 + col * w * 0.27, at.y - h * 0.9 + row * h * 0.2, w * 0.16, h * 0.1), win)
+					Arte.caixa(self, Rect2(at.x - w * 0.36 + col * w * 0.27, at.y - h * 0.9 + row * h * 0.2, w * 0.16, h * 0.1), win)
 		"tree":
-			draw_rect(Rect2(at.x - 9.0 * s, at.y - 90.0 * s, 18.0 * s, 90.0 * s), Color(0.4, 0.27, 0.18))
-			for k in 3:
-				var y := at.y - (70.0 + k * 55.0) * s
-				var w := (80.0 - k * 18.0) * s
-				draw_colored_polygon(
-					PackedVector2Array([Vector2(at.x - w, y), Vector2(at.x, y - 95.0 * s), Vector2(at.x + w, y)]),
-					Color(0.15, 0.42, 0.26).lightened(k * 0.08)
-				)
+			RioArte.brilho(self, at, 90.0 * s, Color(0, 0, 0, 0.55))
+			draw_rect(Rect2(at.x - 9.0 * s, at.y - 110.0 * s, 18.0 * s, 110.0 * s), Color(0.4, 0.27, 0.18))
+			var verde := Color(0.3, 0.68, 0.36)
+			if scenery == Scene.NIGHT:
+				verde = verde.darkened(0.6)
+			elif scenery == Scene.RAIN:
+				verde = verde.darkened(0.3)
+			Arte.copa(self, at + Vector2(-34, -125) * s, 140.0 * s, verde.darkened(0.15), seed_v, 0.0)
+			Arte.copa(self, at + Vector2(36, -135) * s, 140.0 * s, verde, seed_v + 1, 0.0)
+			Arte.copa(self, at + Vector2(0, -190) * s, 160.0 * s, verde.lightened(0.14), seed_v + 2, 0.0)
 		"lamp":
 			var top := at + Vector2(0, -260.0 * s)
-			draw_line(at, top, Color(0.45, 0.47, 0.55), maxf(1.0, 9.0 * s))
+			Arte.linha(self, at, top, Color(0.45, 0.47, 0.55), maxf(1.0, 9.0 * s))
 			var arm := top + Vector2(-float(o["side"]) * 55.0 * s, 0)
-			draw_line(top, arm, Color(0.45, 0.47, 0.55), maxf(1.0, 7.0 * s))
-			draw_circle(arm, 13.0 * s, Color(1.0, 0.92, 0.6))
-			draw_circle(arm, 40.0 * s, Color(1.0, 0.85, 0.4, 0.18))
+			Arte.linha(self, top, arm, Color(0.45, 0.47, 0.55), maxf(1.0, 7.0 * s))
+			Arte.bola(self, arm, 13.0 * s, Color(1.0, 0.92, 0.6))
+			Arte.bola(self, arm, 40.0 * s, Color(1.0, 0.85, 0.4, 0.18))
 
 
 func _draw_hazard(o: Dictionary) -> void:
@@ -537,11 +575,11 @@ func _draw_hazard(o: Dictionary) -> void:
 	var s := _persp(float(o["d"]))
 	draw_set_transform(at, 0.0, Vector2(s, s * 0.32))
 	if str(o["kind"]) == "puddle":
-		draw_circle(Vector2.ZERO, 85.0, Color(0.45, 0.65, 0.9, 0.85))
-		draw_circle(Vector2(-18, -12), 40.0, Color(0.75, 0.88, 1.0, 0.7))
+		Arte.bola(self, Vector2.ZERO, 85.0, Color(0.45, 0.65, 0.9, 0.85))
+		Arte.bola(self, Vector2(-18, -12), 40.0, Color(0.75, 0.88, 1.0, 0.7))
 	else:
-		draw_circle(Vector2.ZERO, 70.0, Color(0.45, 0.42, 0.38))
-		draw_circle(Vector2(0, 8), 54.0, Color(0.08, 0.07, 0.07))
+		Arte.bola(self, Vector2.ZERO, 70.0, Color(0.45, 0.42, 0.38))
+		Arte.bola(self, Vector2(0, 8), 54.0, Color(0.08, 0.07, 0.07))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -559,52 +597,53 @@ func _draw_vehicle(o: Dictionary) -> void:
 	elif kind == "truck":
 		w = 215.0 * s
 		h = 215.0 * s
-	draw_rect(Rect2(at.x - w * 0.55, at.y - 8.0 * s, w * 1.1, 14.0 * s), Color(0, 0, 0, 0.3))
+	Arte.caixa(self, Rect2(at.x - w * 0.55, at.y - 8.0 * s, w * 1.1, 14.0 * s), Color(0, 0, 0, 0.3))
 	for side: float in [-1.0, 1.0]:
-		draw_rect(Rect2(at.x + side * w * 0.38 - 17.0 * s, at.y - 34.0 * s, 34.0 * s, 34.0 * s), Color(0.08, 0.08, 0.1))
+		Arte.caixa(self, Rect2(at.x + side * w * 0.38 - 17.0 * s, at.y - 34.0 * s, 34.0 * s, 34.0 * s), Color(0.08, 0.08, 0.1))
 	var body := Rect2(at.x - w * 0.5, at.y - h - 14.0 * s, w, h)
 	match kind:
 		"bus":
-			draw_rect(body, col)
-			draw_rect(Rect2(body.position + Vector2(w * 0.08, h * 0.1), Vector2(w * 0.84, h * 0.3)), Color(0.55, 0.75, 0.9))
-			draw_rect(Rect2(body.position + Vector2(w * 0.08, h * 0.55), Vector2(w * 0.84, h * 0.06)), col.darkened(0.3))
+			Arte.caixa(self, body, col)
+			Arte.caixa(self, Rect2(body.position + Vector2(w * 0.08, h * 0.1), Vector2(w * 0.84, h * 0.3)), Color(0.55, 0.75, 0.9))
+			Arte.caixa(self, Rect2(body.position + Vector2(w * 0.08, h * 0.55), Vector2(w * 0.84, h * 0.06)), col.darkened(0.3))
 		"truck":
-			draw_rect(body, Color(0.88, 0.88, 0.9))
-			draw_rect(Rect2(body.position + Vector2(w * 0.49, 0), Vector2(w * 0.02, h)), Color(0.6, 0.6, 0.65))
-			draw_rect(Rect2(body.position + Vector2(0, h * 0.82), Vector2(w, h * 0.18)), col)
+			Arte.caixa(self, body, Color(0.88, 0.88, 0.9))
+			Arte.caixa(self, Rect2(body.position + Vector2(w * 0.49, 0), Vector2(w * 0.02, h)), Color(0.6, 0.6, 0.65))
+			Arte.caixa(self, Rect2(body.position + Vector2(0, h * 0.82), Vector2(w, h * 0.18)), col)
 		_:
-			draw_rect(Rect2(body.position + Vector2(0, h * 0.45), Vector2(w, h * 0.55)), col)
-			draw_colored_polygon(
+			Arte.caixa(self, Rect2(body.position + Vector2(0, h * 0.45), Vector2(w, h * 0.55)), col)
+			Arte.poli(self, 
 				PackedVector2Array([
 					body.position + Vector2(w * 0.12, h * 0.46), body.position + Vector2(w * 0.24, 0),
 					body.position + Vector2(w * 0.76, 0), body.position + Vector2(w * 0.88, h * 0.46),
 				]), col.darkened(0.12)
 			)
-			draw_rect(Rect2(body.position + Vector2(w * 0.27, h * 0.08), Vector2(w * 0.46, h * 0.32)), Color(0.55, 0.75, 0.9))
+			Arte.caixa(self, Rect2(body.position + Vector2(w * 0.27, h * 0.08), Vector2(w * 0.46, h * 0.32)), Color(0.55, 0.75, 0.9))
 	var light_y := body.end.y - h * 0.16 if kind == "car" else body.end.y - 26.0 * s
 	for side: float in [-1.0, 1.0]:
 		var lp := Vector2(at.x + side * w * 0.38, light_y)
-		draw_rect(Rect2(lp.x - 14.0 * s, lp.y - 7.0 * s, 28.0 * s, 14.0 * s), Color(1.0, 0.2, 0.15))
+		RioArte.brilho(self, lp, 30.0 * s, Color(1.0, 0.25, 0.15, 0.55))
+		Arte.caixa(self, Rect2(lp.x - 14.0 * s, lp.y - 7.0 * s, 28.0 * s, 14.0 * s), Color(1.0, 0.2, 0.15))
 		if scenery == Scene.NIGHT or scenery == Scene.HILLS:
-			draw_circle(lp, 26.0 * s, Color(1.0, 0.2, 0.15, 0.3))
+			Arte.bola(self, lp, 26.0 * s, Color(1.0, 0.2, 0.15, 0.3))
 
 
 func _draw_house() -> void:
 	var p := _persp(house_d)
 	var at := Vector2(_cx(p) + 1.45 * _half(p), _sy(p))
 	var s := p * 1.3
-	draw_rect(Rect2(at.x - 120.0 * s, at.y - 190.0 * s, 240.0 * s, 190.0 * s), Color(1.0, 0.85, 0.55))
-	draw_colored_polygon(
+	Arte.caixa(self, Rect2(at.x - 120.0 * s, at.y - 190.0 * s, 240.0 * s, 190.0 * s), Color(1.0, 0.85, 0.55))
+	Arte.poli(self, 
 		PackedVector2Array([at + Vector2(-145, -185) * s, at + Vector2(0, -300) * s, at + Vector2(145, -185) * s]), Color(0.8, 0.3, 0.25)
 	)
-	draw_rect(Rect2(at.x - 35.0 * s, at.y - 105.0 * s, 70.0 * s, 105.0 * s), Color(0.5, 0.3, 0.2))
-	draw_rect(Rect2(at.x + 50.0 * s, at.y - 140.0 * s, 50.0 * s, 45.0 * s), Color(1.0, 0.95, 0.6))
+	Arte.caixa(self, Rect2(at.x - 35.0 * s, at.y - 105.0 * s, 70.0 * s, 105.0 * s), Color(0.5, 0.3, 0.2))
+	Arte.caixa(self, Rect2(at.x + 50.0 * s, at.y - 140.0 * s, 50.0 * s, 45.0 * s), Color(1.0, 0.95, 0.6))
 	# cliente acenando
 	var c := at + Vector2(-85, 0) * s
-	draw_line(c + Vector2(0, -65) * s, c, Color(0.25, 0.3, 0.6), 14.0 * s)
-	draw_circle(c + Vector2(0, -80) * s, 24.0 * s, Color(0.3, 0.75, 0.45))
-	draw_circle(c + Vector2(0, -122) * s, 18.0 * s, Color(1.0, 0.8, 0.65))
-	draw_line(c + Vector2(-12, -90) * s, c + Vector2(-42 + sin(time * 9.0) * 12.0, -130) * s, Color(1.0, 0.8, 0.65), 9.0 * s)
+	Arte.linha(self, c + Vector2(0, -65) * s, c, Color(0.25, 0.3, 0.6), 14.0 * s)
+	Arte.bola(self, c + Vector2(0, -80) * s, 24.0 * s, Color(0.3, 0.75, 0.45))
+	Arte.bola(self, c + Vector2(0, -122) * s, 18.0 * s, Color(1.0, 0.8, 0.65))
+	Arte.linha(self, c + Vector2(-12, -90) * s, c + Vector2(-42 + sin(time * 9.0) * 12.0, -130) * s, Color(1.0, 0.8, 0.65), 9.0 * s)
 	Gfx.panel(self, Rect2(at.x - 70.0 * s, at.y - 370.0 * s, 140.0 * s, 56.0 * s), Color(1.0, 0.45, 0.2), 12.0 * s)
 	if s > 0.25:
 		Gfx.text(self, "AQUI!", Vector2(at.x, at.y - 330.0 * s), int(36.0 * s), Color.WHITE)
@@ -622,29 +661,29 @@ func _draw_player() -> void:
 	if dog_active:
 		_draw_dog()
 	draw_set_transform(at, lean * 0.16, Vector2.ONE)
-	draw_circle(Vector2(0, 4), 34.0, Color(0, 0, 0, 0.25))
+	Arte.bola(self, Vector2(0, 4), 34.0, Color(0, 0, 0, 0.25))
 	# roda traseira e moto
 	Gfx.panel(self, Rect2(-13, -48, 26, 56), Color(0.07, 0.07, 0.09), 12.0)
 	Gfx.panel(self, Rect2(-30, -66, 60, 30), Color(0.85, 0.18, 0.15), 12.0)
-	draw_rect(Rect2(-10, -50, 20, 9), Color(1.0, 0.3, 0.2))
+	Arte.caixa(self, Rect2(-10, -50, 20, 9), Color(1.0, 0.3, 0.2))
 	for side: float in [-1.0, 1.0]:
-		draw_line(Vector2(side * 18, -84), Vector2(side * 32, -34), Color(0.2, 0.28, 0.55), 15.0)
-		draw_circle(Vector2(side * 33, -30), 10.0, Color(0.12, 0.1, 0.1))
-		draw_line(Vector2(side * 26, -134), Vector2(side * 45, -100), Color(1.0, 0.6, 0.15), 13.0)
-		draw_line(Vector2(side * 45, -100), Vector2(side * 56, -102), Color(0.7, 0.72, 0.78), 7.0)
+		Arte.linha(self, Vector2(side * 18, -84), Vector2(side * 32, -34), Color(0.2, 0.28, 0.55), 15.0)
+		Arte.bola(self, Vector2(side * 33, -30), 10.0, Color(0.12, 0.1, 0.1))
+		Arte.linha(self, Vector2(side * 26, -134), Vector2(side * 45, -100), Color(1.0, 0.6, 0.15), 13.0)
+		Arte.linha(self, Vector2(side * 45, -100), Vector2(side * 56, -102), Color(0.7, 0.72, 0.78), 7.0)
 	# tronco, capacete e caixa de pizza
 	Gfx.panel(self, Rect2(-30, -146, 60, 70), Color(1.0, 0.62, 0.18), 18.0)
-	draw_circle(Vector2(0, -164), 27.0, Color(0.95, 0.95, 0.98))
-	draw_rect(Rect2(-27, -168, 54, 7), Color(1.0, 0.45, 0.2))
+	Arte.bola(self, Vector2(0, -164), 27.0, Color(0.95, 0.95, 0.98))
+	Arte.caixa(self, Rect2(-27, -168, 54, 7), Color(1.0, 0.45, 0.2))
 	Gfx.panel(self, Rect2(-40, -130, 80, 58), Color(0.86, 0.14, 0.14), 8.0, 3.0, Color(0.55, 0.06, 0.06))
-	draw_circle(Vector2(0, -101), 18.0, Color(1.0, 0.82, 0.35))
+	Arte.bola(self, Vector2(0, -101), 18.0, Color(1.0, 0.82, 0.35))
 	for k in 3:
-		draw_circle(Vector2(0, -101) + Vector2.from_angle(k * TAU / 3.0 + 0.5) * 8.0, 4.0, Color(0.85, 0.2, 0.15))
+		Arte.bola(self, Vector2(0, -101) + Vector2.from_angle(k * TAU / 3.0 + 0.5) * 8.0, 4.0, Color(0.85, 0.2, 0.15))
 	# vapor enquanto a pizza está quente
 	for k in 3:
 		if heat > 0.25 + k * 0.2:
 			var rise := fmod(time * 30.0 + k * 13.0, 36.0)
-			draw_circle(Vector2(-18 + k * 18 + sin(time * 4.0 + k) * 4.0, -134.0 - rise), 5.0 - rise * 0.1, Color(1, 1, 1, 0.55 - rise / 80.0))
+			Arte.bola(self, Vector2(-18 + k * 18 + sin(time * 4.0 + k) * 4.0, -134.0 - rise), 5.0 - rise * 0.1, Color(1, 1, 1, 0.55 - rise / 80.0))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -657,15 +696,15 @@ func _draw_dog() -> void:
 	var dark := Color(0.48, 0.3, 0.17)
 	for k in 4:
 		var lx := -24.0 + k * 16.0
-		draw_line(body + Vector2(lx, 8), at + Vector2(lx + sin(time * 16.0 + k * 1.6) * 10.0, 0), dark, 8.0, true)
-	draw_circle(body, 26.0, fur)
+		Arte.linha(self, body + Vector2(lx, 8), at + Vector2(lx + sin(time * 16.0 + k * 1.6) * 10.0, 0), dark, 8.0, true)
+	Arte.bola(self, body, 26.0, fur)
 	var head := body + Vector2(-dog_side * 20.0, -28.0)
-	draw_circle(head, 19.0, fur)
+	Arte.bola(self, head, 19.0, fur)
 	for side: float in [-1.0, 1.0]:
-		draw_circle(head + Vector2(side * 18.0, -6.0), 9.0, dark)
-		draw_circle(head + Vector2(side * 7.0, -5.0), 3.0, Color(0.1, 0.08, 0.08))
-	draw_circle(head + Vector2(0, 7.0), 8.0, Color(0.92, 0.76, 0.56))
-	draw_circle(head + Vector2(0, 3.0), 4.0, Color(0.1, 0.08, 0.08))
+		Arte.bola(self, head + Vector2(side * 18.0, -6.0), 9.0, dark)
+		Arte.bola(self, head + Vector2(side * 7.0, -5.0), 3.0, Color(0.1, 0.08, 0.08))
+	Arte.bola(self, head + Vector2(0, 7.0), 8.0, Color(0.92, 0.76, 0.56))
+	Arte.bola(self, head + Vector2(0, 3.0), 4.0, Color(0.1, 0.08, 0.08))
 	Gfx.text(self, "AU! AU!", head + Vector2(0, -32), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 5)
 
 
@@ -674,10 +713,10 @@ func _draw_night() -> void:
 	var dark := Color(0.0, 0.01, 0.06, 0.62)
 	var far_y := HORIZON + 40.0
 	var fx := _cx(0.1)
-	draw_colored_polygon(PackedVector2Array([Vector2(0, HORIZON), Vector2(fx - 150, far_y), Vector2(510, 640), Vector2(440, 720), Vector2(0, 720)]), dark)
-	draw_colored_polygon(PackedVector2Array([Vector2(1280, HORIZON), Vector2(1280, 720), Vector2(840, 720), Vector2(770, 640), Vector2(fx + 150, far_y)]), dark)
-	draw_colored_polygon(PackedVector2Array([Vector2(0, HORIZON), Vector2(1280, HORIZON), Vector2(fx + 150, far_y), Vector2(fx - 150, far_y)]), dark)
-	draw_colored_polygon(
+	Arte.poli(self, PackedVector2Array([Vector2(0, HORIZON), Vector2(fx - 150, far_y), Vector2(510, 640), Vector2(440, 720), Vector2(0, 720)]), dark)
+	Arte.poli(self, PackedVector2Array([Vector2(1280, HORIZON), Vector2(1280, 720), Vector2(840, 720), Vector2(770, 640), Vector2(fx + 150, far_y)]), dark)
+	Arte.poli(self, PackedVector2Array([Vector2(0, HORIZON), Vector2(1280, HORIZON), Vector2(fx + 150, far_y), Vector2(fx - 150, far_y)]), dark)
+	Arte.poli(self, 
 		PackedVector2Array([Vector2(fx - 150, far_y), Vector2(fx + 150, far_y), Vector2(770, 640), Vector2(510, 640)]), Color(1.0, 0.95, 0.7, 0.08)
 	)
 
@@ -687,7 +726,7 @@ func _draw_weather() -> void:
 		for i in 110:
 			var x := fposmod(i * 137.0 - time * 180.0, 1340.0) - 30.0
 			var y := fposmod(i * 89.0 + time * (720.0 + i % 5 * 60.0), 760.0) - 20.0
-			draw_line(Vector2(x, y), Vector2(x - 7, y + 24), Color(0.8, 0.88, 1.0, 0.45), 2.0)
+			Arte.linha(self, Vector2(x, y), Vector2(x - 7, y + 24), Color(0.8, 0.88, 1.0, 0.45), 2.0)
 	elif scenery == Scene.HILLS:
 		var thick := Color(0.86, 0.88, 0.9, 0.95)
 		var none := Color(0.86, 0.88, 0.9, 0.0)

@@ -60,6 +60,7 @@ var throw_t: float = 1.0
 
 
 func configure() -> void:
+	vinheta = 0.45
 	game_id = "tesouro"
 	accent = Color(0.45, 0.85, 0.4)
 	touch_actions = ["left", "right", "up", "down", "action"]
@@ -483,39 +484,93 @@ func _draw_forest() -> void:
 	Gfx.vgrad(self, Rect2(0, 0, 1280, GROUND), top, low)
 	var night := (level - 1) % 4 == 2
 	var sun := Vector2(1130, 120.0 + (1.0 - time_left / time_total) * 190.0)
-	draw_circle(sun, 32.0, Color(0.95, 0.95, 0.85) if night else Color(1.0, 0.85, 0.3))
+	Arte.bola(self, sun, 32.0, Color(0.95, 0.95, 0.85) if night else Color(1.0, 0.85, 0.3))
 	var leaf: Color = pal[2]
-	for k in 16:
-		var x := fposmod(k * 97.0 + screen * 211.0, 1360.0) - 40.0
-		var h := 150.0 + float((k * 53 + screen * 31) % 130)
-		draw_circle(Vector2(x, GROUND - h), 60.0 + (k % 3) * 14.0, leaf.lightened(0.18))
-		draw_rect(Rect2(x - 7, GROUND - h, 14, h), leaf.lightened(0.05))
+	particulas = "vagalumes" if night else "folhas"
+	luz_cor = Color(0.5, 0.6, 1.0, 0.08) if night else Color(1.0, 0.85, 0.5, 0.14)
+	# mata distante, esfumada pela neblina
+	var longe := leaf.lerp(low, 0.55)
+	for k in 26:
+		var x := fposmod(k * 61.0 + screen * 131.0, 1400.0) - 60.0
+		var h := 130.0 + float((k * 41 + screen * 17) % 90)
+		draw_rect(Rect2(x - 4, GROUND - h, 8, h), longe.darkened(0.08))
+		Arte.copa(self, Vector2(x, GROUND - h), 130.0, longe, k, 0.0)
+	Gfx.vgrad(self, Rect2(0, GROUND - 130, 1280, 130), Color(low.r, low.g, low.b, 0.0), Color(low.r, low.g, low.b, 0.55))
+	# árvores de tronco grosso
+	for k in 9:
+		var x := fposmod(k * 167.0 + screen * 211.0, 1400.0) - 60.0
+		var h := 210.0 + float((k * 53 + screen * 31) % 90)
+		Arte.linha(self, Vector2(x, GROUND - h), Vector2(x, GROUND - 6), Color(0.38, 0.25, 0.16).lerp(leaf, 0.25), 20.0)
+		for lado: float in [-1.0, 1.0]:
+			Arte.linha(self, Vector2(x, GROUND - 30), Vector2(x + lado * 20.0, GROUND - 2), Color(0.38, 0.25, 0.16).lerp(leaf, 0.25), 8.0)
+		Arte.copa(self, Vector2(x - 40, GROUND - h + 16), 120.0, leaf.lightened(0.12), k + 1)
+		Arte.copa(self, Vector2(x + 42, GROUND - h + 8), 126.0, leaf.lightened(0.2), k + 2)
+		Arte.copa(self, Vector2(x, GROUND - h - 34), 160.0, leaf.lightened(0.3), k + 3)
+	# fachos de luz entre as folhas
+	for k in 4:
+		var x := 120.0 + k * 330.0 + (screen % 3) * 70.0
+		var forca := (0.06 if night else 0.17) * (0.75 + 0.25 * sin(time * 0.7 + k * 2.0))
+		Arte.facho(self, Vector2(x, 80), 20.0, Vector2(x - 130.0, GROUND), 66.0, Color(1.0, 0.95, 0.7, forca))
 	if (level - 1) % 4 == 3:
 		for k in 2:
 			var x := 120.0 + k * 1000.0
-			draw_rect(Rect2(x, 170, 60, GROUND - 170), Color(0.75, 0.9, 1.0, 0.6))
+			Arte.caixa(self, Rect2(x, 170, 60, GROUND - 170), Color(0.75, 0.9, 1.0, 0.6))
 			for j in 6:
-				draw_line(Vector2(x + 8 + j * 9, 170 + fposmod(time * 260.0 + j * 47.0, 220.0)), Vector2(x + 8 + j * 9, 200 + fposmod(time * 260.0 + j * 47.0, 220.0)), Color(1, 1, 1, 0.8), 3.0)
-	# copa em cima
-	for k in 14:
-		draw_circle(Vector2(k * 100.0 + (screen % 3) * 30.0, 66.0 + (k % 3) * 10.0), 56.0, leaf)
+				Arte.linha(self, Vector2(x + 8 + j * 9, 170 + fposmod(time * 260.0 + j * 47.0, 220.0)), Vector2(x + 8 + j * 9, 200 + fposmod(time * 260.0 + j * 47.0, 220.0)), Color(1, 1, 1, 0.8), 3.0)
+	# copa em cima, com cipós pendurados
+	for k in 8:
+		var x := 90.0 + k * 170.0 + (screen % 4) * 24.0
+		var fim := Vector2(x + sin(time * 1.2 + k) * 10.0, 150.0 + float((k * 47) % 80))
+		draw_polyline(PackedVector2Array([Vector2(x, 60), Vector2(x, 60).lerp(fim, 0.5) + Vector2(8, 0), fim]), leaf.darkened(0.15), 3.0, true)
+		for j in 3:
+			RioArte.elipse(self, Vector2(x, 60).lerp(fim, 0.4 + j * 0.3), 8.0, 4.0, leaf.lightened(0.2))
+	for k in 24:
+		var x := k * 58.0 + (screen % 3) * 30.0 - 30.0
+		Arte.copa(self, Vector2(x, 48.0 + (k % 3) * 22.0), 150.0, leaf.lightened(0.05 + (k % 4) * 0.06), k)
 	if night:
 		for k in 24:
 			var p := Vector2(fposmod(k * 137.0 + sin(time + k) * 30.0, 1280.0), 180.0 + fposmod(k * 71.0, 220.0) + sin(time * 1.3 + k) * 14.0)
-			draw_circle(p, 2.5, Color(0.9, 1.0, 0.4, 0.5 + 0.5 * sin(time * 3.0 + k)))
+			Arte.bola(self, p, 2.5, Color(0.9, 1.0, 0.4, 0.5 + 0.5 * sin(time * 3.0 + k)))
 	# chão
 	var grass: Color = pal[3]
-	draw_rect(Rect2(0, GROUND, 1280, 24), grass)
-	draw_rect(Rect2(0, GROUND + 24, 1280, 720 - GROUND - 24), Color(0.45, 0.3, 0.18))
+	Arte.caixa(self, Rect2(0, GROUND, 1280, 24), grass)
+	Arte.caixa(self, Rect2(0, GROUND + 24, 1280, 720 - GROUND - 24), Color(0.45, 0.3, 0.18))
 	for k in 40:
-		draw_circle(Vector2(fposmod(k * k * 137.0 + k * 61.0, 1280.0), GROUND + 50.0 + fposmod(k * k * 29.0 + k * 97.0, 220.0)), 5.0 + k % 4, Color(0.36, 0.23, 0.14))
+		Arte.bola(self, Vector2(fposmod(k * k * 137.0 + k * 61.0, 1280.0), GROUND + 50.0 + fposmod(k * k * 29.0 + k * 97.0, 220.0)), 5.0 + k % 4, Color(0.36, 0.23, 0.14))
+	_draw_chao(grass, leaf)
+
+
+## Terra com pedras e raízes, capim, moitas e flores na beira da trilha.
+func _draw_chao(grass: Color, leaf: Color) -> void:
+	var fundo_terra := Rect2(0, GROUND + 24, 1280, 720 - GROUND - 24)
+	Gfx.vgrad(self, fundo_terra, Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.45))
+	Arte.textura(self, fundo_terra, "pedra", 0.45, Vector2(screen * 97, 0))
+	var pedras := RioArte.rochas()
+	for k in 14:
+		var p := Vector2(fposmod(k * 293.0 + screen * 71.0, 1260.0), GROUND + 70.0 + fposmod(k * 131.0, 190.0))
+		var tam := 26.0 + float((k * 17) % 34)
+		draw_texture_rect(pedras[k % 3], Rect2(p, Vector2(tam, tam * 0.8)), false, Color(0.62, 0.48, 0.36))
+	Gfx.vgrad(self, Rect2(0, GROUND, 1280, 26), grass.lightened(0.2), grass.darkened(0.3))
+	for k in 150:
+		var x := k * 8.6 + float((k * 13) % 7)
+		var h := 6.0 + float((k * 29 + screen * 11) % 10)
+		draw_line(Vector2(x, GROUND + 3), Vector2(x + sin(time * 2.0 + k) * 2.5, GROUND - h), grass.lightened(0.1 + (k % 3) * 0.1), 2.0, true)
+	for k in 9:
+		var x := fposmod(k * 157.0 + screen * 89.0, 1280.0)
+		# moitas só atrás da trilha, sem esconder os perigos
+		Arte.copa(self, Vector2(x, GROUND - 16), 52.0 + (k % 3) * 14.0, leaf.lightened(0.28), k, 0.2)
+		if k % 2 == 0:
+			var cor: Color = [Color(1.0, 0.45, 0.55), Color(1.0, 0.85, 0.3), Color(0.75, 0.55, 1.0)][(k + screen) % 3]
+			for i in 5:
+				draw_circle(Vector2(x + 24, GROUND - 22) + Vector2.from_angle(i * TAU / 5.0) * 4.5, 3.5, cor)
+			draw_circle(Vector2(x + 24, GROUND - 22), 2.5, Color(1.0, 0.95, 0.7))
 
 
 func _draw_screen() -> void:
 	var kind := screens[screen]
 	match kind:
 		Kind.VINE, Kind.GATORS:
-			draw_rect(Rect2(LAKE_L, GROUND, LAKE_R - LAKE_L, 150), Color(0.15, 0.45, 0.7))
+			Arte.caixa(self, Rect2(LAKE_L, GROUND, LAKE_R - LAKE_L, 150), Color(0.15, 0.45, 0.7))
 			var wave := PackedVector2Array()
 			for i in 26:
 				wave.append(Vector2(LAKE_L + i * (LAKE_R - LAKE_L) / 25.0, GROUND + 10.0 + sin(time * 3.0 + i) * 3.0))
@@ -523,27 +578,27 @@ func _draw_screen() -> void:
 		Kind.PIT:
 			var w := _pit_width()
 			if w > 2.0:
-				draw_rect(Rect2(PIT_X - w * 0.5, GROUND - 2, w, 140), Color(0.08, 0.05, 0.04))
+				Arte.caixa(self, Rect2(PIT_X - w * 0.5, GROUND - 2, w, 140), Color(0.08, 0.05, 0.04))
 			else:
-				draw_rect(Rect2(PIT_X - 90, GROUND + 2, 180, 8), Color(0.25, 0.17, 0.1))
+				Arte.caixa(self, Rect2(PIT_X - 90, GROUND + 2, 180, 8), Color(0.25, 0.17, 0.1))
 		Kind.CHEST:
 			_draw_chest(Vector2(940, GROUND))
 		Kind.START:
-			draw_rect(Rect2(150, GROUND - 90, 10, 90), Color(0.45, 0.3, 0.18))
+			Arte.caixa(self, Rect2(150, GROUND - 90, 10, 90), Color(0.45, 0.3, 0.18))
 			Gfx.panel(self, Rect2(95, GROUND - 130, 150, 50), Color(0.85, 0.65, 0.35), 8.0, 2.0, Color(0.45, 0.3, 0.18))
 			Gfx.text(self, "TRILHA →", Vector2(170, GROUND - 97), 22, Color(0.25, 0.15, 0.08))
 	if screen == secret_from:
 		_draw_ladder(LADDER_X, GROUND, GROUND + 90.0)
-		draw_rect(Rect2(LADDER_X - 36, GROUND - 2, 72, 8), Color(0.08, 0.05, 0.04))
+		Arte.caixa(self, Rect2(LADDER_X - 36, GROUND - 2, 72, 8), Color(0.08, 0.05, 0.04))
 		Gfx.text(self, "↓", Vector2(LADDER_X, GROUND - 100 + sin(time * 4.0) * 6.0), 30, Color(1, 0.95, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 6)
 	match kind:
 		Kind.VINE:
 			var tip := _vine_tip()
-			draw_line(VINE_TOP + Vector2(0, -40), VINE_TOP, Color(0.3, 0.2, 0.1), 8.0)
-			draw_line(VINE_TOP, tip, Color(0.33, 0.5, 0.18), 7.0, true)
+			Arte.linha(self, VINE_TOP + Vector2(0, -40), VINE_TOP, Color(0.3, 0.2, 0.1), 8.0)
+			Arte.linha(self, VINE_TOP, tip, Color(0.33, 0.5, 0.18), 7.0, true)
 			for k in 5:
 				var p := VINE_TOP.lerp(tip, 0.18 * (k + 1))
-				draw_circle(p + Vector2(8 if k % 2 == 0 else -8, 0), 7.0, Color(0.3, 0.62, 0.22))
+				Arte.bola(self, p + Vector2(8 if k % 2 == 0 else -8, 0), 7.0, Color(0.3, 0.62, 0.22))
 		Kind.GATORS:
 			for i in GATOR_X.size():
 				_draw_gator(GATOR_X[i], _gator_open(i))
@@ -556,22 +611,22 @@ func _draw_screen() -> void:
 		Kind.MONKEY:
 			_draw_monkey(Vector2(1000, 240))
 			for c in coconuts:
-				draw_circle(c["p"], 13.0, Color(0.42, 0.27, 0.13))
-				draw_circle(Vector2(c["p"]) + Vector2(-4, -4), 4.0, Color(0.65, 0.48, 0.28))
+				Arte.bola(self, c["p"], 13.0, Color(0.42, 0.27, 0.13))
+				Arte.bola(self, Vector2(c["p"]) + Vector2(-4, -4), 4.0, Color(0.65, 0.48, 0.28))
 	if pieces.has(screen):
 		_draw_piece(Vector2(pieces[screen]) + Vector2(0, sin(time * 3.0) * 4.0))
 
 
 func _draw_piece(p: Vector2) -> void:
 	Gfx.glow(self, p, 38.0, Color(1.0, 0.9, 0.4, 0.45), 4)
-	draw_colored_polygon(
+	Arte.poli(self, 
 		PackedVector2Array([p + Vector2(-18, -14), p + Vector2(8, -18), p + Vector2(18, 10), p + Vector2(2, 6), p + Vector2(-14, 17)]),
 		Color(0.96, 0.87, 0.62)
 	)
-	draw_line(p + Vector2(-11, 8), p + Vector2(-2, -3), Color(0.6, 0.3, 0.2), 2.0)
-	draw_line(p + Vector2(-2, -3), p + Vector2(8, -6), Color(0.6, 0.3, 0.2), 2.0)
-	draw_line(p + Vector2(4, -10), p + Vector2(12, -2), Color(0.85, 0.15, 0.15), 3.0)
-	draw_line(p + Vector2(12, -10), p + Vector2(4, -2), Color(0.85, 0.15, 0.15), 3.0)
+	Arte.linha(self, p + Vector2(-11, 8), p + Vector2(-2, -3), Color(0.6, 0.3, 0.2), 2.0)
+	Arte.linha(self, p + Vector2(-2, -3), p + Vector2(8, -6), Color(0.6, 0.3, 0.2), 2.0)
+	Arte.linha(self, p + Vector2(4, -10), p + Vector2(12, -2), Color(0.85, 0.15, 0.15), 3.0)
+	Arte.linha(self, p + Vector2(12, -10), p + Vector2(4, -2), Color(0.85, 0.15, 0.15), 3.0)
 
 
 func _draw_chest(at: Vector2) -> void:
@@ -579,22 +634,22 @@ func _draw_chest(at: Vector2) -> void:
 	Gfx.panel(self, Rect2(at.x - 50, at.y - 56, 100, 56), Color(0.6, 0.35, 0.16), 8.0, 3.0, Color(0.95, 0.75, 0.25))
 	var lid := -96.0 if state == State.WON else -78.0
 	Gfx.panel(self, Rect2(at.x - 54, at.y + lid, 108, 28), Color(0.7, 0.42, 0.2), 12.0, 3.0, Color(0.95, 0.75, 0.25))
-	draw_circle(at + Vector2(0, -30), 8.0, Color(0.95, 0.75, 0.25))
+	Arte.bola(self, at + Vector2(0, -30), 8.0, Color(0.95, 0.75, 0.25))
 	if state == State.WON:
 		Gfx.glow(self, at + Vector2(0, -62), 90.0, Color(1.0, 0.85, 0.3, 0.6), 5)
 		for k in 6:
-			draw_circle(at + Vector2(-34 + k * 13.0, -62 - (k % 2) * 7.0), 8.0, Color(1.0, 0.84, 0.2))
+			Arte.bola(self, at + Vector2(-34 + k * 13.0, -62 - (k % 2) * 7.0), 8.0, Color(1.0, 0.84, 0.2))
 	elif open:
 		Gfx.glow(self, at + Vector2(0, -40), 80.0, Color(1.0, 0.85, 0.3, 0.3), 4)
 
 
 func _draw_log(x: float) -> void:
 	var at := Vector2(x, GROUND - 22.0)
-	draw_circle(at, 24.0, Color(0.45, 0.28, 0.14))
-	draw_circle(at, 17.0, Color(0.75, 0.55, 0.32))
+	Arte.bola(self, at, 24.0, Color(0.45, 0.28, 0.14))
+	Arte.bola(self, at, 17.0, Color(0.75, 0.55, 0.32))
 	draw_arc(at, 10.0, 0.0, TAU, 16, Color(0.5, 0.33, 0.18), 2.0)
 	var a := x * 0.04
-	draw_line(at, at + Vector2(cos(a), sin(a)) * 16.0, Color(0.5, 0.33, 0.18), 3.0)
+	Arte.linha(self, at, at + Vector2(cos(a), sin(a)) * 16.0, Color(0.5, 0.33, 0.18), 3.0)
 
 
 func _draw_snake(x: float) -> void:
@@ -603,11 +658,11 @@ func _draw_snake(x: float) -> void:
 		pts.append(Vector2(x - 32.0 + i * 7.0, GROUND - 8.0 + sin(i * 1.3 + time * 5.0) * 6.0))
 	draw_polyline(pts, Color(0.35, 0.65, 0.2), 10.0, true)
 	var head := Vector2(x - 32.0, GROUND - 24.0 + sin(time * 4.0) * 3.0)
-	draw_line(pts[0], head, Color(0.35, 0.65, 0.2), 9.0, true)
-	draw_circle(head, 9.0, Color(0.42, 0.75, 0.24))
-	draw_circle(head + Vector2(-3, -3), 2.0, Color(0.1, 0.1, 0.1))
+	Arte.linha(self, pts[0], head, Color(0.35, 0.65, 0.2), 9.0, true)
+	Arte.bola(self, head, 9.0, Color(0.42, 0.75, 0.24))
+	Arte.bola(self, head + Vector2(-3, -3), 2.0, Color(0.1, 0.1, 0.1))
 	if fposmod(time * 2.0, 1.0) > 0.6:
-		draw_line(head + Vector2(-8, 1), head + Vector2(-18, 3), Color(0.9, 0.2, 0.25), 2.0)
+		Arte.linha(self, head + Vector2(-8, 1), head + Vector2(-18, 3), Color(0.9, 0.2, 0.25), 2.0)
 
 
 func _draw_gator(x: float, open: bool) -> void:
@@ -617,71 +672,84 @@ func _draw_gator(x: float, open: bool) -> void:
 	# olhos, na parte de trás
 	for k in 2:
 		var eye := Vector2(x + 20.0 + k * 20.0, y - 9.0)
-		draw_circle(eye, 9.0, green)
-		draw_circle(eye, 5.0, Color(1.0, 0.85, 0.2))
-		draw_line(eye + Vector2(0, -4), eye + Vector2(0, 4), Color(0.05, 0.05, 0.05), 2.0)
+		Arte.bola(self, eye, 9.0, green)
+		Arte.bola(self, eye, 5.0, Color(1.0, 0.85, 0.2))
+		Arte.linha(self, eye + Vector2(0, -4), eye + Vector2(0, 4), Color(0.05, 0.05, 0.05), 2.0)
 	if open:
-		draw_colored_polygon(PackedVector2Array([Vector2(x, y - 4), Vector2(x - 52, y - 46), Vector2(x - 62, y - 34), Vector2(x - 6, y + 6)]), green.lightened(0.1))
-		draw_colored_polygon(PackedVector2Array([Vector2(x, y + 2), Vector2(x - 58, y + 2), Vector2(x - 6, y - 6)]), Color(0.75, 0.2, 0.25))
+		Arte.poli(self, PackedVector2Array([Vector2(x, y - 4), Vector2(x - 52, y - 46), Vector2(x - 62, y - 34), Vector2(x - 6, y + 6)]), green.lightened(0.1))
+		Arte.poli(self, PackedVector2Array([Vector2(x, y + 2), Vector2(x - 58, y + 2), Vector2(x - 6, y - 6)]), Color(0.75, 0.2, 0.25))
 		for k in 4:
 			var t := Vector2(x - 14.0 - k * 11.0, y - 10.0 - k * 8.0)
-			draw_colored_polygon(PackedVector2Array([t, t + Vector2(8, 4), t + Vector2(0, 10)]), Color(1, 1, 1))
+			Arte.poli(self, PackedVector2Array([t, t + Vector2(8, 4), t + Vector2(0, 10)]), Color(1, 1, 1))
 	else:
 		for k in 5:
-			draw_colored_polygon(PackedVector2Array([Vector2(x - 50 + k * 10, y + 4), Vector2(x - 45 + k * 10, y + 12), Vector2(x - 40 + k * 10, y + 4)]), Color(1, 1, 1))
+			Arte.poli(self, PackedVector2Array([Vector2(x - 50 + k * 10, y + 4), Vector2(x - 45 + k * 10, y + 12), Vector2(x - 40 + k * 10, y + 4)]), Color(1, 1, 1))
 
 
 func _draw_monkey(at: Vector2) -> void:
-	draw_line(at + Vector2(-70, 26), at + Vector2(130, 26), Color(0.4, 0.27, 0.15), 14.0)
+	Arte.linha(self, at + Vector2(-70, 26), at + Vector2(130, 26), Color(0.4, 0.27, 0.15), 14.0)
 	var fur := Color(0.5, 0.32, 0.18)
 	draw_arc(at + Vector2(34, 36), 24.0, -0.4, PI * 1.3, 14, fur, 6.0)
-	draw_circle(at, 22.0, fur)
-	draw_circle(at + Vector2(-6, -28), 18.0, fur)
-	draw_circle(at + Vector2(-10, -25), 12.0, Color(0.9, 0.72, 0.52))
+	Arte.bola(self, at, 22.0, fur)
+	Arte.bola(self, at + Vector2(-6, -28), 18.0, fur)
+	Arte.bola(self, at + Vector2(-10, -25), 12.0, Color(0.9, 0.72, 0.52))
 	for side: float in [-1.0, 1.0]:
-		draw_circle(at + Vector2(-6 + side * 19.0, -32), 7.0, fur)
-		draw_circle(at + Vector2(-11 + side * 5.0, -29), 2.5, Color(0.1, 0.07, 0.05))
+		Arte.bola(self, at + Vector2(-6 + side * 19.0, -32), 7.0, fur)
+		Arte.bola(self, at + Vector2(-11 + side * 5.0, -29), 2.5, Color(0.1, 0.07, 0.05))
 	var raise := -34.0 if throw_t < 0.35 else -4.0
-	draw_line(at + Vector2(-14, -4), at + Vector2(-34, raise), fur, 8.0, true)
+	Arte.linha(self, at + Vector2(-14, -4), at + Vector2(-34, raise), fur, 8.0, true)
 
 
 func _draw_tunnel() -> void:
+	particulas = "poeira"
+	luz_cor = Color(1.0, 0.6, 0.25, 0.08)
 	Gfx.vgrad(self, Rect2(0, 0, 1280, 720), Color(0.13, 0.09, 0.08), Color(0.07, 0.05, 0.05))
-	draw_rect(Rect2(0, 370, 1280, TUNNEL - 370), Color(0.19, 0.14, 0.12))
-	draw_rect(Rect2(0, TUNNEL, 1280, 720 - TUNNEL), Color(0.36, 0.25, 0.17))
+	Arte.caixa(self, Rect2(0, 370, 1280, TUNNEL - 370), Color(0.19, 0.14, 0.12))
+	Arte.caixa(self, Rect2(0, TUNNEL, 1280, 720 - TUNNEL), Color(0.36, 0.25, 0.17))
+	Arte.textura(self, Rect2(0, 0, 1280, 720), "pedra", 0.8)
+	var pedras := RioArte.rochas()
+	for k in 22:
+		draw_texture_rect(pedras[k % 3], Rect2(k * 60.0 - 20.0, 322.0 + (k % 3) * 8.0, 78, 62), false, Color(0.42, 0.32, 0.3))
+		draw_texture_rect(pedras[(k + 1) % 3], Rect2(k * 60.0 - 34.0, TUNNEL + 8.0 + (k % 4) * 10.0, 80, 58), false, Color(0.55, 0.4, 0.3))
+	for x: float in [330.0, 950.0]:
+		# tochas na parede
+		Arte.linha(self, Vector2(x, 450), Vector2(x, 420), Color(0.45, 0.3, 0.18), 8.0)
+		var chama := 1.0 + sin(time * 13.0 + x) * 0.12
+		RioArte.brilho(self, Vector2(x, 410), 190.0 * chama, Color(1.0, 0.6, 0.2, 0.32))
+		RioArte.brilho(self, Vector2(x, 406), 24.0 * chama, Color(1.0, 0.85, 0.35, 1.0))
 	for k in 30:
 		var x := fposmod(k * 191.0, 1280.0)
-		draw_colored_polygon(PackedVector2Array([Vector2(x - 16, 370), Vector2(x + 16, 370), Vector2(x, 390 + k % 5 * 10)]), Color(0.28, 0.2, 0.16))
-		draw_circle(Vector2(fposmod(k * 113.0, 1280.0), 90.0 + fposmod(k * 67.0, 250.0)), 6.0 + k % 4 * 3.0, Color(0.2, 0.14, 0.12))
+		Arte.poli(self, PackedVector2Array([Vector2(x - 16, 370), Vector2(x + 16, 370), Vector2(x, 390 + k % 5 * 10)]), Color(0.28, 0.2, 0.16))
+		Arte.bola(self, Vector2(fposmod(k * 113.0, 1280.0), 90.0 + fposmod(k * 67.0, 250.0)), 6.0 + k % 4 * 3.0, Color(0.2, 0.14, 0.12))
 	for x: float in [LADDER_X, LADDER_B]:
 		_draw_ladder(x, 350.0, TUNNEL)
 		Gfx.glow(self, Vector2(x, 380), 90.0, Color(1.0, 0.9, 0.6, 0.18), 4)
 		Gfx.text(self, "↑", Vector2(x, 330 + sin(time * 4.0) * 6.0), 30, Color(1, 0.95, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 6)
 	for i in 2:
 		var s := _spider_pos(i)
-		draw_line(Vector2(s.x, 370), s, Color(0.85, 0.85, 0.9, 0.6), 2.0)
+		Arte.linha(self, Vector2(s.x, 370), s, Color(0.85, 0.85, 0.9, 0.6), 2.0)
 		for side: float in [-1.0, 1.0]:
 			for k in 4:
-				draw_line(s, s + Vector2(side * (20.0 + k % 2 * 6.0), -12.0 + k * 9.0), Color(0.12, 0.08, 0.12), 3.0)
-		draw_circle(s, 14.0, Color(0.2, 0.12, 0.22))
+				Arte.linha(self, s, s + Vector2(side * (20.0 + k % 2 * 6.0), -12.0 + k * 9.0), Color(0.12, 0.08, 0.12), 3.0)
+		Arte.bola(self, s, 14.0, Color(0.2, 0.12, 0.22))
 		for side: float in [-1.0, 1.0]:
-			draw_circle(s + Vector2(side * 5.0, 3.0), 3.0, Color(1.0, 0.3, 0.3))
+			Arte.bola(self, s + Vector2(side * 5.0, 3.0), 3.0, Color(1.0, 0.3, 0.3))
 	for i in _bat_count():
 		var b := _bat_pos(i)
 		var flap := sin(time * 18.0 + i) * 12.0
 		for side: float in [-1.0, 1.0]:
-			draw_colored_polygon(PackedVector2Array([b, b + Vector2(side * 32.0, -8.0 - flap), b + Vector2(side * 18.0, 4.0)]), Color(0.34, 0.24, 0.45))
-		draw_circle(b, 10.0, Color(0.38, 0.27, 0.5))
+			Arte.poli(self, PackedVector2Array([b, b + Vector2(side * 32.0, -8.0 - flap), b + Vector2(side * 18.0, 4.0)]), Color(0.34, 0.24, 0.45))
+		Arte.bola(self, b, 10.0, Color(0.38, 0.27, 0.5))
 		for side: float in [-1.0, 1.0]:
-			draw_circle(b + Vector2(side * 4.0, -2.0), 2.0, Color(1.0, 0.9, 0.2))
+			Arte.bola(self, b + Vector2(side * 4.0, -2.0), 2.0, Color(1.0, 0.9, 0.2))
 
 
 func _draw_ladder(x: float, y0: float, y1: float) -> void:
 	for side: float in [-1.0, 1.0]:
-		draw_line(Vector2(x + side * 22.0, y0), Vector2(x + side * 22.0, y1), Color(0.6, 0.42, 0.22), 7.0)
+		Arte.linha(self, Vector2(x + side * 22.0, y0), Vector2(x + side * 22.0, y1), Color(0.6, 0.42, 0.22), 7.0)
 	var y := y0 + 14.0
 	while y < y1:
-		draw_line(Vector2(x - 22.0, y), Vector2(x + 22.0, y), Color(0.7, 0.5, 0.28), 5.0)
+		Arte.linha(self, Vector2(x - 22.0, y), Vector2(x + 22.0, y), Color(0.7, 0.5, 0.28), 5.0)
 		y += 24.0
 
 
@@ -692,7 +760,7 @@ func _draw_girl(at: Vector2) -> void:
 	var swing := sin(walk_phase) if walking else 0.0
 	var air := not on_ground and not hanging
 	if on_ground:
-		draw_circle(at + Vector2(0, 2), 15.0, Color(0, 0, 0, 0.18))
+		Arte.bola(self, at + Vector2(0, 2), 15.0, Color(0, 0, 0, 0.18))
 	# pernas
 	for side: float in [-1.0, 1.0]:
 		var foot := at + Vector2(side * 6.0 + swing * side * 14.0, -maxf(0.0, swing * side) * 7.0)
@@ -700,30 +768,30 @@ func _draw_girl(at: Vector2) -> void:
 			foot = at + Vector2(side * 9.0 - f * 4.0, -8.0 - side * 5.0)
 		elif hanging:
 			foot = at + Vector2(side * 5.0 - f * 6.0, 2.0)
-		draw_line(at + Vector2(side * 5.0, -30), foot, skin, 7.0, true)
+		Arte.linha(self, at + Vector2(side * 5.0, -30), foot, skin, 7.0, true)
 		Gfx.panel(self, Rect2(foot.x - 7.0 + f * 2.0, foot.y - 6.0, 14, 9), Color(0.55, 0.3, 0.15), 4.0)
 	# mochila atrás, corpo na frente
 	Gfx.panel(self, Rect2(at.x - f * 16.0 - 11.0, at.y - 60.0, 22, 28), Color(0.85, 0.3, 0.25), 8.0, 2.0, Color(0.5, 0.15, 0.12))
 	Gfx.panel(self, Rect2(at.x - 12.0, at.y - 62.0, 24, 36), Color(0.98, 0.82, 0.25), 8.0)
-	draw_rect(Rect2(at.x - 12.0, at.y - 36.0, 24, 10), Color(0.25, 0.45, 0.75))
+	Arte.caixa(self, Rect2(at.x - 12.0, at.y - 36.0, 24, 10), Color(0.25, 0.45, 0.75))
 	# braços
 	if hanging:
-		draw_line(at + Vector2(-6, -56), at + Vector2(0, -HANG - 6.0), skin, 6.0, true)
-		draw_line(at + Vector2(6, -56), at + Vector2(0, -HANG), skin, 6.0, true)
+		Arte.linha(self, at + Vector2(-6, -56), at + Vector2(0, -HANG - 6.0), skin, 6.0, true)
+		Arte.linha(self, at + Vector2(6, -56), at + Vector2(0, -HANG), skin, 6.0, true)
 	else:
 		for side: float in [-1.0, 1.0]:
 			var hand := at + Vector2(side * 16.0 - swing * side * 8.0, -40.0)
 			if air:
 				hand = at + Vector2(side * 22.0, -66.0)
-			draw_line(at + Vector2(side * 9.0, -54), hand, skin, 6.0, true)
+			Arte.linha(self, at + Vector2(side * 9.0, -54), hand, skin, 6.0, true)
 	var head := at + Vector2(f * 2.0, -76)
-	draw_circle(head + Vector2(-f * 15.0, 2.0 + swing * 2.0), 8.0, hair)
-	draw_circle(head, 15.0, skin)
-	draw_circle(head + Vector2(-f * 3.0, -6), 13.0, hair)
-	draw_circle(head + Vector2(f * 3.0, 1), 12.0, skin)
-	draw_circle(head + Vector2(f * 8.0, -1), 2.2, Color(0.15, 0.1, 0.08))
+	Arte.bola(self, head + Vector2(-f * 15.0, 2.0 + swing * 2.0), 8.0, hair)
+	Arte.bola(self, head, 15.0, skin)
+	Arte.bola(self, head + Vector2(-f * 3.0, -6), 13.0, hair)
+	Arte.bola(self, head + Vector2(f * 3.0, 1), 12.0, skin)
+	Arte.bola(self, head + Vector2(f * 8.0, -1), 2.2, Color(0.15, 0.1, 0.08))
 	draw_arc(head + Vector2(f * 7.0, 5), 3.5, 0.3, PI - 0.3, 6, Color(0.65, 0.2, 0.2), 1.6)
-	draw_circle(head + Vector2(-f * 9.0, -3), 4.0, Color(0.95, 0.35, 0.55))
+	Arte.bola(self, head + Vector2(-f * 9.0, -3), 4.0, Color(0.95, 0.35, 0.55))
 
 
 func _draw_status() -> void:

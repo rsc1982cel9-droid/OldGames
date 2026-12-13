@@ -77,12 +77,27 @@ var top_t: float = 0.0
 
 
 func configure() -> void:
+	luz_cor = Color(1.0, 0.86, 0.55, 0.13)
+	particulas = "brilhos"
+	vinheta = 0.3
 	game_id = "sorvete"
 	accent = Color(0.35, 0.8, 1.0)
 	touch_actions = ["left", "right", "up", "down"]
 
 
 func setup() -> void:
+	# o mar fica atrás de tudo, desenhado por um shader
+	var mar := ColorRect.new()
+	mar.position = Vector2(0, 160)
+	mar.size = Vector2(1280, 520)
+	mar.show_behind_parent = true
+	mar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://games/rio_acima/agua.gdshader")
+	mat.set_shader_parameter("fundo", Color(0.02, 0.36, 0.62))
+	mat.set_shader_parameter("raso", Color(0.10, 0.70, 0.80))
+	mar.material = mat
+	add_child(mar)
 	new_level()
 
 
@@ -466,25 +481,21 @@ func _draw() -> void:
 
 
 func _draw_background() -> void:
-	Gfx.vgrad(self, Rect2(0, 0, 1280, 190), Color(0.4, 0.75, 1.0), Color(0.85, 0.95, 1.0))
+	Gfx.vgrad(self, Rect2(0, 0, 1280, 162), Color(0.4, 0.75, 1.0), Color(0.85, 0.95, 1.0))
 	# sol que esquenta conforme o sorvete derrete
 	var heat := 1.0 - melt
 	var sp := Vector2(1010, 100)
 	Gfx.glow(self, sp, 150.0 + heat * 60.0, Color(1.0, 0.85, 0.3, 0.3 + heat * 0.3), 6)
 	for k in 14:
 		var a := time * 0.3 + k * TAU / 14.0
-		draw_line(sp + Vector2(cos(a), sin(a)) * 52.0, sp + Vector2(cos(a), sin(a)) * (70.0 + heat * 14.0), Color(1.0, 0.9, 0.4, 0.8), 4.0, true)
+		Arte.linha(self, sp + Vector2(cos(a), sin(a)) * 52.0, sp + Vector2(cos(a), sin(a)) * (70.0 + heat * 14.0), Color(1.0, 0.9, 0.4, 0.8), 4.0, true)
 	draw_circle(sp, 46.0, Color(1.0, 0.9, 0.35).lerp(Color(1.0, 0.55, 0.25), heat))
-	draw_circle(sp + Vector2(-14, -14), 14.0, Color(1, 1, 1, 0.35))
+	RioArte.brilho(self, sp + Vector2(-12, -12), 34.0, Color(1, 1, 0.9, 0.8))
 	# nuvens
 	for k in 3:
 		var cx := fmod(k * 470.0 + time * (10.0 + k * 4.0), 1500.0) - 110.0
 		var cy := 70.0 + k * 34.0
-		draw_circle(Vector2(cx, cy), 26.0, Color(1, 1, 1, 0.85))
-		draw_circle(Vector2(cx + 28, cy + 6), 22.0, Color(1, 1, 1, 0.85))
-		draw_circle(Vector2(cx - 28, cy + 8), 20.0, Color(1, 1, 1, 0.85))
-	# água
-	Gfx.vgrad(self, Rect2(0, 190, 1280, 470), Color(0.25, 0.78, 0.92), Color(0.06, 0.4, 0.65))
+		Arte.nuvem(self, Vector2(cx, cy), 0.75 + k * 0.1)
 
 
 func _draw_waves_and_floes() -> void:
@@ -511,12 +522,12 @@ func _draw_waves_and_floes() -> void:
 			Gfx.vgrad(self, Rect2(x - w * 0.5 + 6, y - 1, w - 12, 8), Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.0))
 			if fresh:
 				var tw := 0.5 + 0.5 * sin(time * 4.0 + x * 0.05)
-				draw_circle(Vector2(x + w * 0.2, y + 6), 2.5 * tw + 1.0, Color(1, 1, 1, 0.9))
+				Arte.bola(self, Vector2(x + w * 0.2, y + 6), 2.5 * tw + 1.0, Color(1, 1, 1, 0.9))
 			# rachadura nos grupos que se abrem
 			if bool(c["breathe"]) and i < int(c["n"]) - 1 and float(c["gap"]) < JOIN_GAP * 3.0:
 				var sx := x + pw * 0.5 + float(c["gap"]) * 0.5
-				draw_line(Vector2(sx, y - 2), Vector2(sx - 3, y + 8), side.darkened(0.2), 2.0)
-				draw_line(Vector2(sx - 3, y + 8), Vector2(sx + 2, y + 18), side.darkened(0.2), 2.0)
+				Arte.linha(self, Vector2(sx, y - 2), Vector2(sx - 3, y + 8), side.darkened(0.2), 2.0)
+				Arte.linha(self, Vector2(sx - 3, y + 8), Vector2(sx + 2, y + 18), side.darkened(0.2), 2.0)
 
 
 func _draw_fish(c: Dictionary) -> void:
@@ -526,19 +537,19 @@ func _draw_fish(c: Dictionary) -> void:
 	var body := Color(1.0, 0.55, 0.2)
 	var dark := Color(0.9, 0.35, 0.15)
 	var flap := sin(time * 14.0) * 4.0
-	draw_colored_polygon(
+	Arte.poli(self, 
 		PackedVector2Array([p + Vector2(-d * 14.0, 0), p + Vector2(-d * 30.0, -11.0 + flap), p + Vector2(-d * 30.0, 11.0 + flap)]), dark
 	)
-	draw_colored_polygon(
+	Arte.poli(self, 
 		PackedVector2Array([p + Vector2(-d * 6.0, -9.0), p + Vector2(d * 6.0, -9.0), p + Vector2(-d * 4.0, -20.0)]), dark
 	)
-	draw_circle(p + Vector2(-d * 4.0, 0), 12.0, body)
-	draw_circle(p + Vector2(d * 6.0, 0), 11.0, body)
-	draw_circle(p + Vector2(d * 10.0, -3.0), 3.5, Color(1, 1, 1))
-	draw_circle(p + Vector2(d * 11.0, -3.0), 1.8, Color(0.1, 0.1, 0.15))
+	Arte.bola(self, p + Vector2(-d * 4.0, 0), 12.0, body)
+	Arte.bola(self, p + Vector2(d * 6.0, 0), 11.0, body)
+	Arte.bola(self, p + Vector2(d * 10.0, -3.0), 3.5, Color(1, 1, 1))
+	Arte.bola(self, p + Vector2(d * 11.0, -3.0), 1.8, Color(0.1, 0.1, 0.15))
 	# linha d'água por cima do peixe
-	draw_rect(Rect2(p.x - 34.0, p.y + 6.0, 68.0, 8.0), Color(0.2, 0.6, 0.85, 0.55))
-	draw_line(Vector2(p.x - 30.0, p.y + 6.0), Vector2(p.x + 30.0, p.y + 6.0), Color(1, 1, 1, 0.5), 2.0)
+	Arte.caixa(self, Rect2(p.x - 34.0, p.y + 6.0, 68.0, 8.0), Color(0.2, 0.6, 0.85, 0.55))
+	Arte.linha(self, Vector2(p.x - 30.0, p.y + 6.0), Vector2(p.x + 30.0, p.y + 6.0), Color(1, 1, 1, 0.5), 2.0)
 
 
 func _draw_crab(c: Dictionary) -> void:
@@ -549,18 +560,18 @@ func _draw_crab(c: Dictionary) -> void:
 	for side in [-1.0, 1.0]:
 		for k in 3:
 			var wig := sin(time * 16.0 + k * 1.3 + side) * 3.0
-			draw_line(p + Vector2(side * 10.0, 2.0 + k * 3.0), p + Vector2(side * (24.0 + k * 2.0), 14.0 + k * 2.0 + wig), dark, 2.5)
+			Arte.linha(self, p + Vector2(side * 10.0, 2.0 + k * 3.0), p + Vector2(side * (24.0 + k * 2.0), 14.0 + k * 2.0 + wig), dark, 2.5)
 		var claw := p + Vector2(side * 24.0, -12.0 + sin(time * 8.0 + side) * 3.0)
-		draw_line(p + Vector2(side * 10.0, -4.0), claw, red, 4.0)
-		draw_circle(claw, 7.0, red)
-		draw_colored_polygon(
+		Arte.linha(self, p + Vector2(side * 10.0, -4.0), claw, red, 4.0)
+		Arte.bola(self, claw, 7.0, red)
+		Arte.poli(self, 
 			PackedVector2Array([claw + Vector2(-3.0, -8.0), claw + Vector2(3.0, -8.0), claw + Vector2(0.0, -1.0)]), Color(0.2, 0.6, 0.85)
 		)
-		draw_line(p + Vector2(side * 5.0, -10.0), p + Vector2(side * 6.0, -20.0), dark, 2.0)
-		draw_circle(p + Vector2(side * 6.0, -21.0), 3.5, Color(1, 1, 1))
-		draw_circle(p + Vector2(side * 6.0, -21.0), 1.6, Color(0.1, 0.1, 0.15))
-	draw_circle(p, 15.0, red)
-	draw_circle(p + Vector2(-5.0, -5.0), 5.0, Color(1, 1, 1, 0.3))
+		Arte.linha(self, p + Vector2(side * 5.0, -10.0), p + Vector2(side * 6.0, -20.0), dark, 2.0)
+		Arte.bola(self, p + Vector2(side * 6.0, -21.0), 3.5, Color(1, 1, 1))
+		Arte.bola(self, p + Vector2(side * 6.0, -21.0), 1.6, Color(0.1, 0.1, 0.15))
+	Arte.bola(self, p, 15.0, red)
+	Arte.bola(self, p + Vector2(-5.0, -5.0), 5.0, Color(1, 1, 1, 0.3))
 	draw_arc(p + Vector2(0, 2.0), 5.0, 0.3, PI - 0.3, 6, Color(0.4, 0.05, 0.08), 1.5)
 
 
@@ -571,33 +582,33 @@ func _draw_dog() -> void:
 	var body := base + Vector2(0, -24.0 - bob)
 	var fur := Color(0.76, 0.52, 0.3)
 	var dark := Color(0.48, 0.3, 0.17)
-	draw_circle(base + Vector2(0, -2), 20.0, Color(0, 0, 0, 0.12))
+	Arte.bola(self, base + Vector2(0, -2), 20.0, Color(0, 0, 0, 0.12))
 	# patas
 	for k in 4:
 		var lx := -15.0 + k * 10.0
 		var sw := sin(time * 14.0 + k * 1.6) * 6.0 if dog_running else 0.0
-		draw_line(body + Vector2(lx, 6.0), base + Vector2(lx + sw, -2.0), dark, 5.0, true)
+		Arte.linha(self, body + Vector2(lx, 6.0), base + Vector2(lx + sw, -2.0), dark, 5.0, true)
 	# rabo abanando
 	var wag := sin(time * (20.0 if dog_running else 9.0)) * 0.7
 	var tail0 := body + Vector2(-d * 18.0, -4.0)
-	draw_line(tail0, tail0 + Vector2(-d * cos(wag) * 14.0, -10.0 - sin(wag) * 8.0), fur, 5.0, true)
+	Arte.linha(self, tail0, tail0 + Vector2(-d * cos(wag) * 14.0, -10.0 - sin(wag) * 8.0), fur, 5.0, true)
 	# corpo
-	draw_circle(body + Vector2(-8.0, 0), 13.0, fur)
-	draw_circle(body + Vector2(8.0, 0), 13.0, fur)
-	draw_rect(Rect2(body + Vector2(-8.0, -13.0), Vector2(16.0, 26.0)), fur)
-	draw_circle(body + Vector2(-6.0, -4.0), 6.0, dark)
+	Arte.bola(self, body + Vector2(-8.0, 0), 13.0, fur)
+	Arte.bola(self, body + Vector2(8.0, 0), 13.0, fur)
+	Arte.caixa(self, Rect2(body + Vector2(-8.0, -13.0), Vector2(16.0, 26.0)), fur)
+	Arte.bola(self, body + Vector2(-6.0, -4.0), 6.0, dark)
 	# cabeça
 	var head := body + Vector2(d * 20.0, -14.0)
-	draw_line(head + Vector2(-d * 9.0, 8.0), head + Vector2(-d * 2.0, 12.0), Color(0.9, 0.2, 0.25), 4.0)
-	draw_circle(head, 12.0, fur)
-	draw_circle(head + Vector2(d * 11.0, 4.0), 7.5, Color(0.92, 0.76, 0.56))
-	draw_circle(head + Vector2(d * 17.0, 1.0), 3.5, Color(0.1, 0.08, 0.08))
-	draw_colored_polygon(
+	Arte.linha(self, head + Vector2(-d * 9.0, 8.0), head + Vector2(-d * 2.0, 12.0), Color(0.9, 0.2, 0.25), 4.0)
+	Arte.bola(self, head, 12.0, fur)
+	Arte.bola(self, head + Vector2(d * 11.0, 4.0), 7.5, Color(0.92, 0.76, 0.56))
+	Arte.bola(self, head + Vector2(d * 17.0, 1.0), 3.5, Color(0.1, 0.08, 0.08))
+	Arte.poli(self, 
 		PackedVector2Array([head + Vector2(-d * 2.0, -10.0), head + Vector2(-d * 13.0, -6.0), head + Vector2(-d * 8.0, 10.0)]), dark
 	)
-	draw_circle(head + Vector2(d * 4.0, -4.0), 2.5, Color(0.1, 0.08, 0.08))
+	Arte.bola(self, head + Vector2(d * 4.0, -4.0), 2.5, Color(0.1, 0.08, 0.08))
 	if dog_bark_anim > 0.0:
-		draw_colored_polygon(
+		Arte.poli(self, 
 			PackedVector2Array([head + Vector2(d * 7.0, 9.0), head + Vector2(d * 19.0, 8.0), head + Vector2(d * 14.0, 15.0)]), Color(0.6, 0.1, 0.15)
 		)
 		Gfx.text(self, "AU! AU!", head + Vector2(-d * 6.0, -24.0), 18, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, 4)
@@ -607,21 +618,24 @@ func _draw_shore() -> void:
 	# praia de cima (com o carrinho de sorvete)
 	var top_y := LANE_Y[TOP_LANE]
 	Gfx.vgrad(self, Rect2(0, top_y - 70, 1280, 100), Color(1.0, 0.9, 0.62), Color(0.93, 0.76, 0.5))
-	draw_rect(Rect2(0, top_y + 26, 1280, 8), Color(1, 1, 1, 0.6))
+	Arte.textura(self, Rect2(0, top_y - 70, 1280, 100), "grao", 0.55)
+	_draw_espuma(top_y + 30.0, 1.0)
+	_draw_palmeira(Vector2(330, top_y + 4.0), 1.0)
+	_draw_palmeira(Vector2(905, top_y - 2.0), -1.0)
 	# guarda-sol
-	draw_line(Vector2(560, top_y + 10), Vector2(560, top_y - 100), Color(0.85, 0.85, 0.9), 5.0)
-	draw_colored_polygon(
+	Arte.linha(self, Vector2(560, top_y + 10), Vector2(560, top_y - 100), Color(0.85, 0.85, 0.9), 5.0)
+	Arte.poli(self, 
 		PackedVector2Array([Vector2(480, top_y - 90), Vector2(640, top_y - 90), Vector2(560, top_y - 135)]),
 		Color(1.0, 0.45, 0.5)
 	)
-	draw_colored_polygon(
+	Arte.poli(self, 
 		PackedVector2Array([Vector2(533, top_y - 90), Vector2(587, top_y - 90), Vector2(560, top_y - 135)]),
 		Color(1, 1, 1)
 	)
 	# casinha do cachorro
 	var hx := DOG_HOME + 10.0
-	draw_rect(Rect2(hx - 30, top_y - 52, 60, 50), Color(0.75, 0.35, 0.3))
-	draw_colored_polygon(
+	Arte.caixa(self, Rect2(hx - 30, top_y - 52, 60, 50), Color(0.75, 0.35, 0.3))
+	Arte.poli(self, 
 		PackedVector2Array([Vector2(hx - 38, top_y - 50), Vector2(hx + 38, top_y - 50), Vector2(hx, top_y - 82)]),
 		Color(0.55, 0.22, 0.2)
 	)
@@ -631,32 +645,74 @@ func _draw_shore() -> void:
 	# praia de baixo
 	var by := LANE_Y[0]
 	Gfx.vgrad(self, Rect2(0, by - 12, 1280, 90), Color(1.0, 0.9, 0.62), Color(0.88, 0.7, 0.45))
-	draw_rect(Rect2(0, by - 16, 1280, 6), Color(1, 1, 1, 0.6))
+	Arte.textura(self, Rect2(0, by - 12, 1280, 720 - by + 12), "grao", 0.55)
+	_draw_espuma(by - 12.0, -1.0)
 	for k in 9:
-		draw_circle(Vector2(90 + k * 150.0, by + 40 + (k % 3) * 8.0), 4.0, Color(1.0, 0.6, 0.6, 0.8))
+		var p := Vector2(90 + k * 150.0, by + 40 + (k % 3) * 8.0)
+		if k % 2 == 0:
+			# estrela-do-mar
+			var pts := PackedVector2Array()
+			for i in 10:
+				pts.append(p + Vector2.from_angle(i * TAU / 10.0 + k) * (12.0 if i % 2 == 0 else 5.0))
+			Arte.poli(self, pts, Color(0.98, 0.5, 0.35))
+		else:
+			# conchinha
+			Arte.bola(self, p, 7.0, Color(1.0, 0.85, 0.82))
+			for i in 3:
+				draw_line(p + Vector2(0, 6), p + Vector2((i - 1) * 5.0, -5), Color(0.8, 0.55, 0.55), 1.2, true)
+
+
+## Espuma das ondas lambendo a areia.
+func _draw_espuma(y: float, lado: float) -> void:
+	for camada in 2:
+		var pts := PackedVector2Array()
+		for i in 65:
+			var x := i * 20.0
+			var onda := sin(time * 1.6 + i * 0.45 + camada * 2.0) * 4.0 + sin(i * 1.1 - time) * 2.0
+			pts.append(Vector2(x, y + lado * (camada * 9.0 + onda)))
+		draw_polyline(pts, Color(1, 1, 1, 0.75 - camada * 0.45), 7.0 - camada * 4.0, true)
+
+
+func _draw_palmeira(base: Vector2, lado: float) -> void:
+	RioArte.brilho(self, base + Vector2(20, 2), 42.0, Color(0, 0, 0, 0.45))
+	var topo := base
+	for i in 7:
+		var p := base + Vector2(lado * i * i * 0.9, -(i + 1) * 13.0)
+		Arte.linha(self, topo, p, Color(0.6, 0.42, 0.24).darkened(0.12 * (i % 2)), 13.0 - i)
+		topo = p
+	for i in 7:
+		var a := -PI + i * PI / 6.0 + sin(time * 1.3 + i + base.x) * 0.07
+		var d := Vector2(cos(a), sin(a) * 0.75)
+		var meio := topo + d * 34.0 + Vector2(0, -12)
+		var ponta := topo + d * 68.0 + Vector2(0, 8)
+		var n := d.orthogonal() * 11.0
+		Arte.poli(self, PackedVector2Array([topo, meio - n, ponta, meio + n * 0.4]), Color(0.18, 0.62, 0.3).lightened(0.06 * (i % 3)))
+		draw_polyline(PackedVector2Array([topo, meio - n * 0.3, ponta]), Color(0.55, 0.85, 0.4, 0.8), 1.5, true)
+	for o: Vector2 in [Vector2(-7, 6), Vector2(7, 7)]:
+		Arte.bola(self, topo + o, 7.0, Color(0.55, 0.35, 0.16))
 
 
 func _draw_cone(base: Vector2) -> void:
 	var tilt := 0.0
 	if melt < 0.35:
 		tilt = sin(time * 6.0) * (0.35 - melt) * 4.0
-	draw_colored_polygon(
+	Arte.poli(self, 
 		PackedVector2Array([base + Vector2(-20, -52), base + Vector2(20, -52), base]), Color(0.9, 0.65, 0.32)
 	)
 	for k in 4:
-		draw_line(base + Vector2(-16 + k * 9.0, -50), base + Vector2(-4 + k * 3.0, -6), Color(0.65, 0.42, 0.2), 1.5)
+		Arte.linha(self, base + Vector2(-16 + k * 9.0, -50), base + Vector2(-4 + k * 3.0, -6), Color(0.65, 0.42, 0.2), 1.5)
 	var step := 64.0 / need
 	for i in scoops:
 		var c := base + Vector2(tilt * i * 0.5, -56.0 - i * step)
 		var col := SCOOP_COLORS[i % SCOOP_COLORS.size()]
-		draw_circle(c, 19.0, col)
-		draw_circle(c + Vector2(-6, -6), 6.0, Color(1, 1, 1, 0.5))
+		Arte.bola(self, c, 19.0, col)
+		Arte.bola(self, c + Vector2(-6, -6), 6.0, Color(1, 1, 1, 0.5))
 		if melt < 0.4:
-			draw_circle(c + Vector2(16, 14 + fmod(time * 40.0 + i * 9.0, 20.0)), 3.0, col)
+			Arte.bola(self, c + Vector2(16, 14 + fmod(time * 40.0 + i * 9.0, 20.0)), 3.0, col)
 	if scoops >= need:
 		var top := base + Vector2(0, -56.0 - (need - 1) * step - 20.0)
-		draw_circle(top, 6.5, Color(0.9, 0.15, 0.25))
-		draw_line(top, top + Vector2(8, -14), Color(0.35, 0.55, 0.2), 2.0)
+		Arte.bola(self, top, 6.5, Color(0.9, 0.15, 0.25))
+		Arte.linha(self, top, top + Vector2(8, -14), Color(0.35, 0.55, 0.2), 2.0)
 		Gfx.glow(self, top, 40.0, Color(1, 1, 0.6, 0.4), 4)
 
 
@@ -665,17 +721,17 @@ func _draw_gull(g: Dictionary) -> void:
 	var d := float(g["dir"])
 	var flap := sin(time * 12.0 + p.x * 0.02) * 20.0
 	for side in [-1.0, 1.0]:
-		draw_colored_polygon(
+		Arte.poli(self, 
 			PackedVector2Array([p + Vector2(-8, 0), p + Vector2(8, 0), p + Vector2(-d * 8.0 + side * 6.0, side * (14.0 + flap) - 18.0 * (1.0 if flap > 0 else 0.5))]),
 			Color(0.96, 0.96, 0.98)
 		)
-	draw_circle(p, 13.0, Color(1, 1, 1))
-	draw_circle(p + Vector2(d * 14.0, -4.0), 8.0, Color(1, 1, 1))
-	draw_colored_polygon(
+	Arte.bola(self, p, 13.0, Color(1, 1, 1))
+	Arte.bola(self, p + Vector2(d * 14.0, -4.0), 8.0, Color(1, 1, 1))
+	Arte.poli(self, 
 		PackedVector2Array([p + Vector2(d * 20.0, -6.0), p + Vector2(d * 31.0, -3.0), p + Vector2(d * 20.0, -1.0)]),
 		Color(1.0, 0.6, 0.15)
 	)
-	draw_circle(p + Vector2(d * 16.0, -6.0), 1.8, Color(0.1, 0.1, 0.15))
+	Arte.bola(self, p + Vector2(d * 16.0, -6.0), 1.8, Color(0.1, 0.1, 0.15))
 
 
 func _draw_player() -> void:
@@ -683,7 +739,7 @@ func _draw_player() -> void:
 		return
 	var p := Vector2(px, _py())
 	var arc := sin(hop_t * PI) if hopping else 0.0
-	draw_circle(Vector2(px, LANE_Y[lane] + 4.0), 18.0 - arc * 6.0, Color(0, 0, 0, 0.18))
+	Arte.bola(self, Vector2(px, LANE_Y[lane] + 4.0), 18.0 - arc * 6.0, Color(0, 0, 0, 0.18))
 	Chars.scooper(self, p, facing, time, 0.75, arc, 0.0 if hopping else walk_amt, walk_phase)
 
 
