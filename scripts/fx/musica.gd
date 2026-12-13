@@ -52,6 +52,12 @@ const TEMAS: Dictionary = {
 		"melodia": [0, -1, 4, -1, 5, 4, 2, -1, 3, -1, 6, -1, 7, 6, 4, -1, 7, -1, 9, 8, 7, -1, 5, -1, 4, 2, 3, 1, 0, -1, -1, -1],
 		"baixo": [0, 0, 6, 6, 3, 4, 6, 0],
 	},
+	# baião de quermesse, sanfona e zabumba
+	"arraia": {
+		"passo": 0.15, "tom": 261.6, "escala": "mixo", "onda": 1, "volume": 0.024,
+		"melodia": [4, -1, 4, 5, 6, -1, 4, -1, 2, 3, 4, -1, 2, -1, 0, -1, 4, -1, 4, 5, 6, 7, 6, 4, 5, 4, 2, 3, 0, -1, -1, -1],
+		"baixo": [0, 0, 4, 4, 0, 6, 4, 0],
+	},
 	# corrida de rolimã ladeira abaixo
 	"rolima": {
 		"passo": 0.135, "tom": 329.6, "escala": "mixo", "onda": 1, "volume": 0.024,

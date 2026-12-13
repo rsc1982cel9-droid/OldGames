@@ -1,11 +1,11 @@
 extends Node2D
-## Menu principal: um cartão por jogo (três por fileira) com o recorde de cada um.
+## Menu principal: um cartão por jogo (cinco por fileira) com o recorde de cada um.
 
-const COLS := 3
-const CARD_SIZE := Vector2(400, 166)
-const CARD_GAP := Vector2(16, 12)
-const CARD_TOP := 158.0
-const ART_WIDTH := 154.0
+const COLS := 5
+const CARD_SIZE := Vector2(240, 262)
+const CARD_GAP := Vector2(12, 14)
+const CARD_TOP := 152.0
+const ART_HEIGHT := 122.0
 ## Escala dos desenhos dos cartões (foram pensados para uma área de uns 270 px de largura).
 const ART_K := 0.43
 
@@ -49,6 +49,8 @@ func _input(event: InputEvent) -> void:
 			Game.play(_selected)
 		elif key >= KEY_1 and key <= KEY_9 and key - KEY_1 < n:
 			Game.play(key - KEY_1)
+		elif key == KEY_0 and n >= 10:
+			Game.play(9)
 	elif event is InputEventMouseMotion:
 		for i in n:
 			if _card_rect(i).has_point(event.position):
@@ -93,20 +95,17 @@ func _draw_card(i: int) -> void:
 		r.position.y -= 5.0 + sin(_time * 4.0) * 2.0
 		Gfx.glow(self, r.get_center(), 250.0, Color(col.r, col.g, col.b, 0.22), 6)
 	Gfx.panel(self, r, Color(0.14, 0.13, 0.28), 22.0, 3.0, col if sel else Color(col.r, col.g, col.b, 0.4), 18.0)
-	var art := Rect2(r.position + Vector2(10, 10), Vector2(ART_WIDTH, CARD_SIZE.y - 20.0))
+	var art := Rect2(r.position + Vector2(10, 10), Vector2(CARD_SIZE.x - 20.0, ART_HEIGHT))
 	Gfx.panel(self, art, col.darkened(0.35), 16.0)
-	Gfx.vgrad(self, Rect2(art.position + Vector2(8, 8), Vector2(art.size.x - 16.0, 60)), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.0))
+	Gfx.vgrad(self, Rect2(art.position + Vector2(8, 8), Vector2(art.size.x - 16.0, 56)), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.0))
 	_draw_icon(str(g["id"]), art)
-	var left := art.end.x + 12.0
-	var width := r.end.x - left - 12.0
-	var mid := left + width * 0.5
+	var mid := r.position.x + CARD_SIZE.x * 0.5
 	var title := str(g["title"])
-	Gfx.text(self, title, Vector2(mid, r.position.y + 30), 16 if title.length() > 21 else 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 5)
-	Gfx.paragraph(self, str(g["desc"]), Vector2(left, r.position.y + 52), width, 14, Color(1, 1, 1, 0.78))
-	Gfx.text(self, "Recorde: %d" % Game.get_best(str(g["id"])), Vector2(mid, r.position.y + 115), 16, Color(1, 0.9, 0.5))
-	var pill := Rect2(mid - 70.0, r.position.y + 124, 140, 32)
-	Gfx.panel(self, pill, col if sel else Color(col.r, col.g, col.b, 0.5), 18.0)
-	Gfx.text(self, "JOGAR", pill.position + Vector2(70, 23), 19, Color(0.1, 0.08, 0.18))
+	Gfx.text(self, title, Vector2(mid, r.position.y + 156), 15 if title.length() > 21 else 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 5)
+	Gfx.paragraph(self, str(g["desc"]), Vector2(r.position.x + 12, r.position.y + 176), CARD_SIZE.x - 24.0, 13, Color(1, 1, 1, 0.78))
+	var pill := Rect2(mid - 80.0, r.position.y + 232, 160, 24)
+	Gfx.panel(self, pill, col if sel else Color(col.r, col.g, col.b, 0.45), 12.0)
+	Gfx.text(self, "Recorde: %d" % Game.get_best(str(g["id"])), pill.position + Vector2(80, 17), 15, Color(0.08, 0.06, 0.14) if sel else Color.WHITE)
 
 
 func _draw_icon(id: String, art: Rect2) -> void:
@@ -223,6 +222,22 @@ func _draw_icon(id: String, art: Rect2) -> void:
 				Gfx.panel(self, Rect2(-13, -7, 28, 14), cor, 6.0)
 				Arte.bola(self, Vector2(-2, 0), 6.5, Color(1.0, 0.85, 0.15) if n == 0 else Color.WHITE)
 				draw_set_transform(Vector2.ZERO)
+		"arraia":
+			# mesa inclinada, balões, bola e palhetas
+			var meio := art.get_center()
+			Arte.poli(self, PackedVector2Array([meio + Vector2(-40, -60), meio + Vector2(40, -60), meio + Vector2(62, 62), meio + Vector2(-62, 62)]), Color(0.22, 0.1, 0.34))
+			var cores: Array[Color] = [Color(1.0, 0.3, 0.35), Color(0.3, 0.65, 1.0), Color(1.0, 0.8, 0.2)]
+			var onde: Array[Vector2] = [Vector2(-18, -34), Vector2(18, -38), Vector2(0, -10)]
+			for n in 3:
+				var pulso := 1.0 + maxf(0.0, sin(_time * 4.0 + n * 2.1)) * 0.2
+				Arte.bola(self, meio + onde[n], 11.0 * pulso, cores[n])
+			for side: float in [-1.0, 1.0]:
+				var sobe := maxf(0.0, sin(_time * 3.0 + side)) * 16.0
+				Arte.linha(self, meio + Vector2(side * 40.0, 36), meio + Vector2(side * 9.0, 50.0 - sobe), Color(0.95, 0.93, 0.85), 9.0, true)
+			Arte.bola(self, meio + Vector2(sin(_time * 1.7) * 30.0, 30.0 - absf(sin(_time * 3.0)) * 22.0), 8.0, Color(0.88, 0.92, 1.0))
+			for n in 9:
+				var x := art.position.x + 14.0 + n * (art.size.x - 28.0) / 9.0
+				draw_colored_polygon(PackedVector2Array([Vector2(x, art.position.y + 6), Vector2(x + 16, art.position.y + 6), Vector2(x + 8, art.position.y + 22)]), cores[n % 3])
 		"rio":
 			# o rio entre a mata e o tucano Pipo batendo as asas
 			var x := art.position.x + 8.0

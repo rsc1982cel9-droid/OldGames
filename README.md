@@ -5,6 +5,7 @@ Feito em **Godot 4.7** (GDScript), 2D desenhado por código, sem arquivos de art
 
 | Jogo | Inspirado em | Ideia |
 | --- | --- | --- |
+| **Arraiá do Pinball** | pinball | Uma mesa de festa junina em 3D: balões, barraquinhas, pau de sebo e a fogueira do prêmio grande. |
 | **Grande Prêmio Rolimã** | corridas vistas do alto | Oito corridas em 3D com carrinhos de rolimã, turbo de garrafa e uma oficina para melhorar o seu. |
 | **Pegue seu Bebê** | Keystone Kapers | Uma mãe persegue o bebê fujão pelos andares de um shopping, com escadas rolantes, carrinhos e bolas. |
 | **Sorvete Derretido** | Frostbite | Um sorveteiro pula em blocos de gelo para montar o sorvete antes que o sol derreta tudo. |

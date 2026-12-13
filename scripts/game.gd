@@ -71,6 +71,13 @@ var games: Array[Dictionary] = [
 		"scene": "res://games/gp_rolima/gp_rolima.tscn",
 		"color": Color(1.0, 0.75, 0.2),
 	},
+	{
+		"id": "arraia",
+		"title": "Arraiá do Pinball",
+		"desc": "Pinball de festa junina: complete as missões e acenda a fogueira!",
+		"scene": "res://games/arraia/arraia.tscn",
+		"color": Color(0.95, 0.35, 0.4),
+	},
 ]
 
 var touch_mode: bool = false
