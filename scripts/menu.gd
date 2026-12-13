@@ -1,8 +1,10 @@
 extends Node2D
 ## Menu principal: um cartão por jogo com recorde de cada um.
 
-const CARD_SIZE := Vector2(290, 440)
-const CARD_GAP := 24.0
+const CARD_SIZE := Vector2(234, 440)
+const CARD_GAP := 14.0
+## Escala dos desenhos dos cartões (foram pensados para uma área de 328 px de largura).
+const ART_K := (CARD_SIZE.x - 24.0) / 270.0
 const CARD_TOP := 190.0
 
 var _selected: int = 0
@@ -34,7 +36,7 @@ func _input(event: InputEvent) -> void:
 			_selected = (_selected + 1) % n
 		elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 			Game.play(_selected)
-		elif key in [KEY_1, KEY_2, KEY_3, KEY_4] and key - KEY_1 < n:
+		elif key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5] and key - KEY_1 < n:
 			Game.play(key - KEY_1)
 	elif event is InputEventMouseMotion:
 		for i in n:
@@ -80,12 +82,12 @@ func _draw_card(i: int) -> void:
 		r.position.y -= 12.0 + sin(_time * 4.0) * 3.0
 		Gfx.glow(self, r.get_center(), 330.0, Color(col.r, col.g, col.b, 0.22), 6)
 	Gfx.panel(self, r, Color(0.14, 0.13, 0.28), 28.0, 3.0, col if sel else Color(col.r, col.g, col.b, 0.4), 26.0)
-	var art := Rect2(r.position + Vector2(16, 16), Vector2(CARD_SIZE.x - 32.0, 190))
+	var art := Rect2(r.position + Vector2(12, 16), Vector2(CARD_SIZE.x - 24.0, 190))
 	Gfx.panel(self, art, col.darkened(0.35), 20.0)
-	Gfx.vgrad(self, Rect2(art.position + Vector2(8, 8), Vector2(CARD_SIZE.x - 48.0, 90)), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.0))
+	Gfx.vgrad(self, Rect2(art.position + Vector2(8, 8), Vector2(art.size.x - 16.0, 90)), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.0))
 	_draw_icon(str(g["id"]), art)
-	Gfx.text(self, str(g["title"]), r.position + Vector2(CARD_SIZE.x * 0.5, 248), 23, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 5)
-	Gfx.paragraph(self, str(g["desc"]), r.position + Vector2(22, 282), CARD_SIZE.x - 44.0, 18, Color(1, 1, 1, 0.78))
+	Gfx.text(self, str(g["title"]), r.position + Vector2(CARD_SIZE.x * 0.5, 248), 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 5)
+	Gfx.paragraph(self, str(g["desc"]), r.position + Vector2(14, 282), CARD_SIZE.x - 28.0, 16, Color(1, 1, 1, 0.78))
 	Gfx.text(self, "Recorde: %d" % Game.get_best(str(g["id"])), r.position + Vector2(CARD_SIZE.x * 0.5, 376), 22, Color(1, 0.9, 0.5))
 	var pill := Rect2(r.position + Vector2(CARD_SIZE.x * 0.5 - 90.0, 388), Vector2(180, 40))
 	Gfx.panel(self, pill, col if sel else Color(col.r, col.g, col.b, 0.5), 20.0)
@@ -94,28 +96,30 @@ func _draw_card(i: int) -> void:
 
 func _draw_icon(id: String, art: Rect2) -> void:
 	var c := art.get_center()
+	var k := ART_K
 	match id:
 		"bebe":
 			draw_rect(Rect2(art.position.x + 8, art.end.y - 40, art.size.x - 16, 32), Color(0, 0, 0, 0.25))
-			Chars.mother(self, Vector2(c.x - 55, c.y + 62), 1.0, _time, 0.95)
-			Chars.baby(self, Vector2(c.x + 60, c.y + 62), 1.0, _time + 0.5, 1.15)
+			Chars.mother(self, c + Vector2(-55, 62) * k, 1.0, _time, 0.95 * k)
+			Chars.baby(self, c + Vector2(60, 62) * k, 1.0, _time + 0.5, 1.15 * k)
 		"sorvete":
 			draw_rect(Rect2(art.position.x + 8, art.end.y - 50, art.size.x - 16, 42), Color(0.7, 0.95, 1.0, 0.35))
-			Gfx.panel(self, Rect2(c.x - 118, c.y + 38, 80, 26), Color(0.85, 0.97, 1.0), 10.0)
-			Chars.scooper(self, Vector2(c.x - 85, c.y + 40), 1.0, _time, 0.85)
-			draw_colored_polygon(PackedVector2Array([c + Vector2(40, -10), c + Vector2(100, -10), c + Vector2(70, 70)]), Color(0.85, 0.6, 0.3))
-			draw_circle(c + Vector2(70, -18), 28.0, Color(1.0, 0.6, 0.75))
-			draw_circle(c + Vector2(70, -50), 24.0, Color(0.7, 0.95, 0.85))
-			draw_circle(c + Vector2(70, -78), 18.0, Color(1.0, 0.95, 0.7))
+			Gfx.panel(self, Rect2(c + Vector2(-118, 38) * k, Vector2(80, 26) * k), Color(0.85, 0.97, 1.0), 10.0)
+			Chars.scooper(self, c + Vector2(-85, 40) * k, 1.0, _time, 0.85 * k)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(40, -10) * k, c + Vector2(100, -10) * k, c + Vector2(70, 70) * k]), Color(0.85, 0.6, 0.3))
+			draw_circle(c + Vector2(70, -18) * k, 28.0 * k, Color(1.0, 0.6, 0.75))
+			draw_circle(c + Vector2(70, -50) * k, 24.0 * k, Color(0.7, 0.95, 0.85))
+			draw_circle(c + Vector2(70, -78) * k, 18.0 * k, Color(1.0, 0.95, 0.7))
 		"brinquedos":
-			Chars.duck(self, c + Vector2(-90, -35 + sin(_time * 2.0) * 4.0), 1.2, _time)
-			Chars.robot(self, c + Vector2(0, -35 + sin(_time * 2.0 + 1.0) * 4.0), 1.3, _time)
-			Chars.teddy(self, c + Vector2(90, -35 + sin(_time * 2.0 + 2.0) * 4.0), 1.2, _time)
+			Chars.duck(self, c + Vector2(-90, -35 + sin(_time * 2.0) * 4.0) * k, 1.2 * k, _time)
+			Chars.robot(self, c + Vector2(0, -35 + sin(_time * 2.0 + 1.0) * 4.0) * k, 1.3 * k, _time)
+			Chars.teddy(self, c + Vector2(90, -35 + sin(_time * 2.0 + 2.0) * 4.0) * k, 1.2 * k, _time)
 			Gfx.panel(self, Rect2(c.x - 22, c.y + 52, 44, 18), Color(0.9, 0.9, 1.0), 8.0)
 			Chars.ball(self, c + Vector2(0, 30 - fmod(_time * 90.0, 70.0)), 6.0, Color(1.0, 0.85, 0.3))
 		"ratinho":
 			# queijo, gato espiando e o ratinho
 			draw_rect(Rect2(art.position.x + 8, art.end.y - 40, art.size.x - 16, 32), Color(0, 0, 0, 0.25))
+			draw_set_transform(c * (1.0 - k), 0.0, Vector2(k, k))
 			var cat := c + Vector2(62, 8 + sin(_time * 2.0) * 4.0)
 			var orange := Color(0.95, 0.55, 0.2)
 			for side in [-1.0, 1.0]:
@@ -136,3 +140,17 @@ func _draw_icon(id: String, art: Rect2) -> void:
 			draw_circle(m + Vector2(38, -6), 4.0, Color(1.0, 0.65, 0.72))
 			draw_circle(m + Vector2(26, -15), 3.0, Color(0.1, 0.08, 0.1))
 			draw_colored_polygon(PackedVector2Array([m + Vector2(-70, 24), m + Vector2(-32, 24), m + Vector2(-32, -6)]), Color(1.0, 0.82, 0.25))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"entrega":
+			draw_set_transform(c * (1.0 - k), 0.0, Vector2(k, k))
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-30, -20), c + Vector2(30, -20), c + Vector2(120, 80), c + Vector2(-120, 80)]), Color(0.28, 0.29, 0.33))
+			for n in 3:
+				var y := -12.0 + fposmod(_time * 70.0 + n * 30.0, 90.0)
+				draw_rect(Rect2(c + Vector2(-3, y), Vector2(6, 12)), Color(1.0, 0.9, 0.5))
+			Gfx.panel(self, Rect2(c + Vector2(-12, 30), Vector2(24, 50)), Color(0.07, 0.07, 0.09), 11.0)
+			Gfx.panel(self, Rect2(c + Vector2(-28, 16), Vector2(56, 28)), Color(0.85, 0.18, 0.15), 11.0)
+			Gfx.panel(self, Rect2(c + Vector2(-27, -54), Vector2(54, 62)), Color(1.0, 0.62, 0.18), 16.0)
+			draw_circle(c + Vector2(0, -70), 24.0, Color(0.95, 0.95, 0.98))
+			Gfx.panel(self, Rect2(c + Vector2(-36, -40), Vector2(72, 52)), Color(0.86, 0.14, 0.14), 8.0, 3.0, Color(0.55, 0.06, 0.06))
+			draw_circle(c + Vector2(0, -14), 16.0, Color(1.0, 0.82, 0.35))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

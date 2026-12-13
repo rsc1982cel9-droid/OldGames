@@ -7,6 +7,7 @@ Feito em **Godot 4.7** (GDScript), 2D desenhado por código, sem arquivos de art
 | --- | --- | --- |
 | **Pegue seu Bebê** | Keystone Kapers | Uma mãe persegue o bebê fujão pelos andares de um shopping, com escadas rolantes, carrinhos e bolas. |
 | **Sorvete Derretido** | Frostbite | Um sorveteiro pula em blocos de gelo para montar o sorvete antes que o sol derreta tudo. |
+| **Entrega Expressa** | jogos de corrida | Um motoboy ultrapassa o trânsito para entregar a pizza antes que esfrie. |
 | **Ratinho na Despensa** | jogos de labirinto | Um ratinho junta migalhas entre as prateleiras e usa o queijo fedido para assustar os gatos. |
 | **Invasão dos Brinquedos** | Megamania | Brinquedos vivos invadem o quarto em ondas; defenda-se com o lança-bolinhas e cuide das pilhas. |
 

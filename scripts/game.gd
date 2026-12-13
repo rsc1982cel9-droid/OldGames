@@ -36,6 +36,13 @@ var games: Array[Dictionary] = [
 		"scene": "res://games/ratinho_despensa/ratinho_despensa.tscn",
 		"color": Color(0.75, 0.55, 1.0),
 	},
+	{
+		"id": "entrega",
+		"title": "Entrega Expressa",
+		"desc": "Acelere no trânsito e entregue a pizza antes que esfrie!",
+		"scene": "res://games/entrega_expressa/entrega_expressa.tscn",
+		"color": Color(1.0, 0.5, 0.2),
+	},
 ]
 
 var touch_mode: bool = false
@@ -187,9 +194,16 @@ func sfx(kind: String) -> void:
 			_tones([[500.0, 820.0, 0.12, 1], [820.0, 420.0, 0.26, 1]], 0.09)
 		"snap":
 			_tones([[900.0, 900.0, 0.03, 2], [240.0, 90.0, 0.09, 1]], 0.25)
+		"skid":
+			_tones([[0.0, 0.0, 0.28, 2], [700.0, 420.0, 0.12, 0]], 0.14)
 		"bark":
 			# "au-au": dois latidos curtos com uma pausa
 			_tones([[620.0, 260.0, 0.08, 1], [0.0, 0.0, 0.06, 0], [560.0, 240.0, 0.09, 1]])
+
+
+## Ronco curto do motor; chamado repetidamente enquanto a moto roda.
+func engine(freq: float) -> void:
+	_tones([[freq, freq * 1.03, 0.1, 1]], 0.035)
 
 
 ## Gera uma sequência de notas [freq_inicial, freq_final, duração, onda] e põe para tocar.
