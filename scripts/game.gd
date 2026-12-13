@@ -168,6 +168,10 @@ func sfx(kind: String) -> void:
 				[262.0, 262.0, 0.33, 0], [392.0, 392.0, 0.21, 0], [0.0, 0.0, 0.05, 0],
 				[523.0, 523.0, 0.09, 0], [659.0, 659.0, 0.45, 0],
 			], 0.22)
+		"footstep":
+			# passo curto e abafado, com um pouco de variação para não soar repetido
+			var f := randf_range(150.0, 185.0)
+			_tones([[f, f * 0.55, 0.035, 0], [0.0, 0.0, 0.012, 2]], 0.2)
 		"bark":
 			# "au-au": dois latidos curtos com uma pausa
 			_tones([[620.0, 260.0, 0.08, 1], [0.0, 0.0, 0.06, 0], [560.0, 240.0, 0.09, 1]])

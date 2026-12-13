@@ -259,11 +259,16 @@ func _update_mother(delta: float) -> void:
 		Game.sfx("jump")
 	var dir := Input.get_axis("left", "right")
 	var speed := MOTHER_SPEED * (1.4 if m_boost > 0.0 else 1.0)
+	var old_x := m.x
 	m.x = clampf(m.x + dir * speed * delta, X_MIN, X_MAX)
 	m.moving = dir != 0.0
 	if dir != 0.0:
 		m.facing = signf(dir)
+		var old_anim := m.anim
 		m.anim += delta * (1.4 if m_boost > 0.0 else 1.0)
+		# um passo a cada vez que um pé toca o chão (meia volta do balanço das pernas)
+		if m_jh == 0.0 and m.x != old_x and _step_count(m.anim) != _step_count(old_anim):
+			Game.sfx("footstep")
 	if m_jh == 0.0:
 		for s in stairs:
 			if int(s["floor"]) != m.floor_i or absf(m.x - float(s["x"])) > 34.0:
@@ -276,6 +281,11 @@ func _update_mother(delta: float) -> void:
 					lift_y = FLOORS[m.ride_floor]
 				Game.sfx("step")
 				break
+
+
+## Quantos pés já tocaram o chão no ciclo da animação (as pernas usam sin(anim * 14)).
+func _step_count(anim: float) -> int:
+	return int(floor(anim * 14.0 / PI))
 
 
 func _stairs_on(floor_i: int) -> Array[int]:
