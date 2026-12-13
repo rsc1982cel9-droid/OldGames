@@ -71,7 +71,7 @@ func start_wave() -> void:
 	var count := WAVE_NAMES.size()
 	pat = (wave - 1) % count
 	var cycle := (wave - 1) / count
-	wave_spd = 1.0 + 0.14 * pat / count + 0.2 * cycle
+	wave_spd = 1.0 + 0.14 * pat / count + 0.2 * cycle + (0.12 if pat >= Pat.TRAIN else 0.0)
 	wave_t = 0.0
 	spawn_t = 1.5
 	energy = 100.0
@@ -127,41 +127,42 @@ func start_wave() -> void:
 			enemies.append({"kind": 7, "boss": true, "x": 640.0, "y": 195.0, "vx": 150.0, "hp": boss_max, "r": 62.0, "pts": 1000, "flash": 0.0})
 		Pat.TRAIN:
 			# dois trens: o vagão "d" é quanto ele já andou pelos trilhos
-			for t in 2:
-				for i in 12:
-					enemies.append({"kind": 8, "d": -i * 50.0 - t * 1100.0, "engine": i == 0, "tone": i % 4, "x": -100.0, "y": 100.0, "pts": 30})
+			for t in 3:
+				for i in 14:
+					enemies.append({"kind": 8, "d": -i * 50.0 - t * 950.0, "engine": i == 0, "tone": i % 4, "x": -100.0, "y": 100.0, "pts": 30})
 			_update_enemies(0.0)
 		Pat.YOYO:
-			for i in 16:
-				enemies.append({"kind": 9, "hx": 80.0 + i * 74.0, "ph": i * 0.75, "x": 80.0 + i * 74.0, "y": 90.0, "pts": 40})
+			for i in 28:
+				var hx := 80.0 + (i / 2) * 85.0 + (i % 2) * 42.0
+				enemies.append({"kind": 9, "hx": hx, "ph": (i / 2) * 0.75 + (i % 2) * PI, "x": hx, "y": 90.0, "pts": 40})
 			_update_enemies(0.0)
 		Pat.BALLOONS:
-			for i in 9:
+			for i in 16:
 				var d := 1.0 if i % 2 == 0 else -1.0
 				enemies.append({
-					"kind": 10, "x": 120.0 + i * 130.0, "y": 130.0 + (i % 3) * 70.0, "vx": d * randf_range(50.0, 90.0),
+					"kind": 10, "x": 100.0 + (i % 8) * 150.0, "y": 110.0 + (i / 8) * 120.0 + (i % 2) * 55.0, "vx": d * randf_range(50.0, 90.0),
 					"ph": randf() * TAU, "r": 36.0, "big": true, "tone": i % 4, "pts": 30,
 				})
 		Pat.ROCKETS:
-			for r in 2:
-				for c in 9:
-					var home := Vector2(160.0 + c * 120.0, 120.0 + r * 80.0)
+			for r in 3:
+				for c in 11:
+					var home := Vector2(140.0 + c * 100.0, 110.0 + r * 68.0)
 					enemies.append({"kind": 11, "hx": home.x, "hy": home.y, "x": home.x, "y": home.y, "arm": 0.0, "fly": false, "pts": 50})
 		Pat.GHOSTS:
-			for i in 20:
+			for i in 36:
 				var d := 1.0 if i % 2 == 0 else -1.0
 				enemies.append({
 					"kind": 12, "x": randf_range(60.0, 1220.0), "y": 100.0 + (i % 5) * 60.0,
 					"vx": d * randf_range(40.0, 100.0), "ph": i * 1.3, "alpha": 1.0, "pts": 60,
 				})
 		Pat.FROGS:
-			for r in 2:
-				for c in 8:
-					var at := Vector2(150.0 + c * 140.0, 110.0 + r * 90.0)
+			for r in 3:
+				for c in 11:
+					var at := Vector2(100.0 + c * 108.0, 100.0 + r * 75.0)
 					enemies.append({"kind": 13, "x": at.x, "y": at.y, "from": at, "to": at, "jump": 1.0, "wait": randf_range(0.3, 2.5), "pts": 40})
 		Pat.MESS:
 			# um pouco de cada brinquedo, batendo nas paredes
-			for i in 30:
+			for i in 52:
 				var d := 1.0 if randf() < 0.5 else -1.0
 				enemies.append({
 					"kind": [0, 1, 2, 3, 4, 6][i % 6], "x": randf_range(60.0, 1220.0), "y": randf_range(90.0, 340.0),
@@ -169,8 +170,13 @@ func start_wave() -> void:
 					"ph": randf() * TAU, "pts": 30,
 				})
 		Pat.GIANT:
-			boss_max = 45 + 15 * cycle
+			boss_max = 70 + 20 * cycle
 			enemies.append({"kind": 14, "boss": true, "x": 640.0, "y": 185.0, "vx": 120.0, "hp": boss_max, "r": 70.0, "pts": 2000, "flash": 0.0})
+			# escolta de robozinhos que entram na frente das bolinhas
+			for r in 2:
+				for c in 10:
+					var d := 1.0 if r == 0 else -1.0
+					enemies.append({"kind": 1, "guard": true, "x": 100.0 + c * 115.0 + r * 55.0, "y": 300.0 + r * 70.0, "vx": d * 90.0, "pts": 20})
 	popup("Fase %d" % wave, Vector2(640, 300), Color(1, 0.95, 0.7))
 	popup(WAVE_NAMES[pat], Vector2(640, 340), accent.lightened(0.3))
 
@@ -192,7 +198,7 @@ func tick(delta: float) -> void:
 			start_wave()
 		return
 	_update_player(delta)
-	energy -= minf(1.8, 1.0 + 0.04 * wave) * delta
+	energy -= minf(1.8, 1.0 + 0.04 * wave) * (0.6 if pat == Pat.GIANT else 1.0) * delta
 	if energy <= 0.0:
 		_lose_life("Acabaram as pilhas!")
 	_check_player_hit()
@@ -329,11 +335,12 @@ func _rail(d: float) -> Vector2:
 func _update_rockets(delta: float) -> void:
 	spawn_t -= delta
 	if spawn_t <= 0.0:
-		spawn_t = 0.9 / wave_spd
+		spawn_t = 0.75 / wave_spd
 		var parked := enemies.filter(func(e: Dictionary) -> bool: return not e["fly"] and float(e["arm"]) <= 0.0)
 		if not parked.is_empty() and dead_t <= 0.0:
-			var chosen: Dictionary = parked.pick_random()
-			chosen["arm"] = 0.9
+			parked.shuffle()
+			for chosen: Dictionary in parked.slice(0, 2):
+				chosen["arm"] = 0.9
 	for e in enemies:
 		if e["fly"]:
 			e["y"] = float(e["y"]) + 540.0 * wave_spd * delta
@@ -358,7 +365,7 @@ func _update_frogs(delta: float) -> void:
 			e["wait"] = float(e["wait"]) - delta
 			if float(e["wait"]) <= 0.0:
 				var from := Vector2(float(e["x"]), float(e["y"]))
-				var hop := signf(px - from.x) * randf_range(20.0, 170.0) + randf_range(-60.0, 60.0)
+				var hop := signf(px - from.x) * randf_range(-40.0, 150.0) + randf_range(-110.0, 110.0)
 				var to := Vector2(clampf(from.x + hop, 50.0, 1230.0), from.y + randf_range(20.0, 75.0))
 				if to.y > 630.0:
 					to.y = 100.0
@@ -415,6 +422,9 @@ func _update_boss(delta: float) -> void:
 			if float(e["x"]) < 100.0 or float(e["x"]) > 1180.0:
 				e["vx"] = -float(e["vx"])
 				e["x"] = clampf(float(e["x"]), 100.0, 1180.0)
+		elif e.has("guard"):
+			_bounce_x(e, delta)
+			e["y"] = minf(float(e["y"]) + 4.0 * delta, 520.0)
 		else:
 			e["x"] = float(e["x"]) + float(e["vx"]) * delta
 			e["y"] = float(e["y"]) + float(e["vy"]) * wave_spd * delta
@@ -423,15 +433,15 @@ func _update_boss(delta: float) -> void:
 	if not launch or boss.is_empty():
 		return
 	var giant := int(boss["kind"]) == 14
-	spawn_t = (1.7 if giant else 1.3) / wave_spd
-	if enemies.size() > 12:
+	spawn_t = (1.4 if giant else 1.3) / wave_spd
+	if enemies.filter(func(e: Dictionary) -> bool: return not e.has("guard")).size() > 14:
 		return
 	var from := Vector2(float(boss["x"]), float(boss["y"]) + 50.0)
 	var aim := clampf((px - from.x) / 2.0, -260.0, 260.0)
 	if giant:
-		var spread := 2 if float(boss["hp"]) < boss_max * 0.5 else 1
+		var spread := 3 if float(boss["hp"]) < boss_max * 0.5 else 2
 		for k in range(-spread, spread + 1):
-			enemies.append({"kind": 15, "x": from.x, "y": from.y, "vx": aim + k * 130.0, "vy": 250.0, "r": 20.0, "pts": 10})
+			enemies.append({"kind": 15, "x": from.x, "y": from.y, "vx": aim + k * 120.0, "vy": 250.0, "r": 20.0, "pts": 10})
 		Game.sfx("snap")
 	else:
 		enemies.append({
