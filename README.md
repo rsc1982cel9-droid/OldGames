@@ -10,12 +10,14 @@ Feito em **Godot 4.7** (GDScript), 2D desenhado por código, sem arquivos de art
 | **Caça ao Tesouro da Vovó** | jogos de aventura | Uma menina atravessa a floresta, junta as peças do mapa e acha o baú antes do pôr do sol. |
 | **Entrega Expressa** | jogos de corrida | Um motoboy ultrapassa o trânsito para entregar a pizza antes que esfrie. |
 | **Ratinho na Despensa** | jogos de labirinto | Um ratinho junta migalhas entre as prateleiras e usa o queijo fedido para assustar os gatos. |
+| **Rio Acima** | River Raid | O tucano Pipo sobe o rio atirando sementes pelo bico, bebendo água nas vitórias-régias, até acordar a chuva. |
 | **Robô Faxineiro** | jogos de desvio | O robô Bolota aspira o tapete antes das visitas chegarem, desviando do cachorro Biscoito. |
 | **Invasão dos Brinquedos** | Megamania | Brinquedos vivos invadem o quarto em dezesseis fases, com dois chefes; defenda-se com o lança-bolinhas e cuide das pilhas. |
 
 ## Controles
 
 - Teclado: setas ou WASD para mover/pular entre andares, `Espaço` para ação (pular/atirar), `Esc` volta ao menu.
+- Mouse: botão esquerdo atira nos jogos de tiro; no Rio Acima, o direito (ou `C`) chama a chuva.
 - Celular: botões na tela aparecem ao primeiro toque.
 
 ## Desenvolvimento

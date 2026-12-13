@@ -205,3 +205,14 @@ func _draw_icon(id: String, art: Rect2) -> void:
 				draw_circle(pup + Vector2(side * 8.0, -5.0), 3.5, Color(0.08, 0.05, 0.03))
 			draw_circle(pup + Vector2(0, 7), 6.0, Color(0.12, 0.08, 0.06))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"rio":
+			# o rio entre a mata e o tucano Pipo batendo as asas
+			var x := art.position.x + 8.0
+			var y := art.position.y + 8.0
+			var h := art.size.y - 16.0
+			draw_rect(Rect2(x, y, art.size.x - 16.0, h), Color(0.12, 0.42, 0.2))
+			draw_rect(Rect2(c.x - 36.0, y, 72.0, h), Color(0.1, 0.55, 0.68))
+			for n in 5:
+				var wy := y + fposmod(_time * 45.0 + n * h / 5.0, h - 4.0)
+				draw_line(Vector2(c.x - 26.0 + (n % 3) * 9.0, wy), Vector2(c.x - 4.0 + (n % 3) * 9.0, wy), Color(1, 1, 1, 0.5), 2.0)
+			RioArte.tucano(self, c + Vector2(0, 12), _time * 9.0, sin(_time * 1.5) * 0.6, 0.85)

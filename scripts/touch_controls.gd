@@ -8,6 +8,7 @@ const RECTS := {
 	"up": Rect2(1130, 430, 120, 120),
 	"down": Rect2(1130, 570, 120, 120),
 	"action": Rect2(960, 570, 150, 120),
+	"special": Rect2(960, 440, 150, 110),
 }
 
 var _actions: Array[String] = []

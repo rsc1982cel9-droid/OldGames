@@ -57,6 +57,13 @@ var games: Array[Dictionary] = [
 		"scene": "res://games/robo_faxineiro/robo_faxineiro.tscn",
 		"color": Color(0.3, 0.9, 0.8),
 	},
+	{
+		"id": "rio",
+		"title": "Rio Acima",
+		"desc": "Voe com o tucano Pipo até a nascente e traga a chuva de volta!",
+		"scene": "res://games/rio_acima/rio_acima.tscn",
+		"color": Color(1.0, 0.65, 0.15),
+	},
 ]
 
 var touch_mode: bool = false
@@ -135,6 +142,7 @@ func _setup_input() -> void:
 		"up": [KEY_UP, KEY_W],
 		"down": [KEY_DOWN, KEY_S],
 		"action": [KEY_SPACE, KEY_Z, KEY_X],
+		"special": [KEY_C, KEY_SHIFT, KEY_V],
 	}
 	for action: String in map:
 		if not InputMap.has_action(action):
@@ -143,6 +151,9 @@ func _setup_input() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key as Key
 			InputMap.action_add_event(action, ev)
+	var right_click := InputEventMouseButton.new()
+	right_click.button_index = MOUSE_BUTTON_RIGHT
+	InputMap.action_add_event("special", right_click)
 
 
 # --------------------------------------------------------------------- som
@@ -180,6 +191,10 @@ func sfx(kind: String) -> void:
 			_tones([[1100.0, 300.0, 0.10, 1]])
 		"boom":
 			_tones([[300.0, 60.0, 0.20, 2]])
+		"seed":
+			_tones([[760.0, 420.0, 0.06, 0]], 0.13)
+		"thunder":
+			_tones([[0.0, 0.0, 0.5, 2], [90.0, 40.0, 0.3, 0]], 0.2)
 		"step":
 			_tones([[500.0, 380.0, 0.05, 0]])
 		"ready":
@@ -219,6 +234,11 @@ func sfx(kind: String) -> void:
 		"bark":
 			# "au-au": dois latidos curtos com uma pausa
 			_tones([[620.0, 260.0, 0.08, 1], [0.0, 0.0, 0.06, 0], [560.0, 240.0, 0.09, 1]])
+
+
+## Uma nota suave, usada nas músicas de fundo.
+func note(freq: float, dur: float, volume: float) -> void:
+	_tones([[freq, freq, dur, 0]], volume)
 
 
 ## Ronco curto do motor; chamado repetidamente enquanto a moto roda.

@@ -29,6 +29,7 @@ var time: float = 0.0
 var _hud_canvas: Control
 var _fx_canvas: Node2D
 var _over_time: float = 0.0
+var _mouse_fire: bool = false
 var _parts: Array[Dictionary] = []
 var _pops: Array[Dictionary] = []
 
@@ -84,7 +85,15 @@ func _process(delta: float) -> void:
 	_hud_canvas.queue_redraw()
 
 
+## Atirar: tecla de ação, botão na tela ou botão esquerdo do mouse.
+func shooting() -> bool:
+	return Input.is_action_pressed("action") or (_mouse_fire and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+
+
 func _input(event: InputEvent) -> void:
+	# cliques "imitados" por toque na tela não contam como mouse
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
+		_mouse_fire = event.pressed and not MENU_PILL.has_point(event.position)
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = event.physical_keycode
 		if key == KEY_ESCAPE:

@@ -207,7 +207,7 @@ func tick(delta: float) -> void:
 
 func _update_player(delta: float) -> void:
 	px = clampf(px + Input.get_axis("left", "right") * PLAYER_SPEED * delta, 40.0, 1240.0)
-	if Input.is_action_pressed("action") and fire_cd <= 0.0 and balls.size() < MAX_BALLS:
+	if shooting() and fire_cd <= 0.0 and balls.size() < MAX_BALLS:
 		balls.append({"x": px, "y": PLAYER_Y - 56.0, "c": shot_color % BALL_COLORS.size()})
 		shot_color += 1
 		fire_cd = FIRE_CD
